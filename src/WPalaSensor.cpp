@@ -847,9 +847,12 @@ bool WPalaSensor::appInit(bool reInit /* = false */)
   // (re)start MQTT (only stopped if MQTT is not used)
   _mqttMan.begin(_ha.protocol == HaProtocol::Mqtt || _ha.cboxProtocol == CBoxProtocol::Mqtt,
                  _ha.mqtt.hostname, _ha.mqtt.port, _ha.mqtt.username, _ha.mqtt.password, _ha.mqtt.baseTopic, _refreshPeriod + 15,
-                 std::bind(&WPalaSensor::mqttConnectedCallback, this, std::placeholders::_1, std::placeholders::_2),
-                 std::bind(&WPalaSensor::mqttCallback, this, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3),
-                 std::bind(&WPalaSensor::broadcastMqttStatus, this));
+                 [this](MQTTMan *mqttMan, bool firstConnection)
+                 { mqttConnectedCallback(mqttMan, firstConnection); },
+                 [this](char *topic, uint8_t *payload, unsigned int length)
+                 { mqttCallback(topic, payload, length); },
+                 [this]()
+                 { broadcastMqttStatus(); });
 
   // initialize run variables
   _haTemperatureMillis = millis(); // keep last received HA temperature fresh
