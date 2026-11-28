@@ -497,27 +497,10 @@ void WPalaSensor::mqttCallback(char *topic, uint8_t *payload, unsigned int lengt
 // Publish Home Assistant Discovery data to MQTT
 bool WPalaSensor::mqttPublishHassDiscovery()
 {
-  // if MQTT is not connected then return false
-  if (!_mqttMan.connected())
-    return false;
-
-  LOG_SERIAL_PRINTLN(F("Publish Home Assistant Discovery data"));
-
-  // variables
+  // main device only (Core, WiFi and WPalaSensor entities)
   String device;
   String uniqueIdPrefix;
-
-  // ---------- Device ----------
-
-  hassMainDevice(uniqueIdPrefix, device);
-
-  // ----- Call each application's discovery method -----
-
-  HassDiscoveryCtx ctx{_mqttMan, device, uniqueIdPrefix, _ha.mqtt.hassDiscoveryPrefix};
-
-  mqttPublishAllHassDiscovery(ctx);
-
-  return true;
+  return mqttPublishHassMainDevice(_mqttMan, _ha.mqtt.hassDiscoveryPrefix, uniqueIdPrefix, device);
 }
 
 //------------------------------------------
