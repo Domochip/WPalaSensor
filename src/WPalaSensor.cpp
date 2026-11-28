@@ -430,9 +430,7 @@ void WPalaSensor::mqttConnectedCallback(MQTTMan *mqttMan, bool firstConnection)
     mqttMan->subscribe(_ha.mqtt.cboxT1Topic);
 
   // subscribe to update/install topic
-  String topic(_mqttMan.getBaseTopic());
-  topic += F("/update/install");
-  mqttMan->subscribe(topic.c_str());
+  _mqttUpdate.subscribe(*mqttMan);
 
   // subscribe to Home Assistant status topic
   if (_ha.mqtt.hassDiscoveryEnabled)
@@ -493,56 +491,8 @@ void WPalaSensor::mqttCallback(char *topic, uint8_t *payload, unsigned int lengt
     return;
   }
 
-  // if topic ends with "/update/install"
-  const size_t topicLen = strlen(topic);
-  if (topicLen >= 15 && memcmp_P(topic + topicLen - 15, PSTR("/update/install"), 15) == 0)
-  {
-    String version;
-    String retMsg;
-    unsigned long lastProgressPublish = 0;
-
-    // result topic is topic without the last 8 characters ("/install")
-    String resTopic(topic);
-    resTopic.remove(resTopic.length() - 8);
-
-    if (length > 10)
-      retMsg = F("Version is too long");
-    else
-    {
-      // convert payload to String
-      version.concat((char *)payload, length);
-
-      // Define the progress callback function
-      std::function<void(size_t, size_t)> progressCallback = [this, &resTopic, &lastProgressPublish](size_t progress, size_t total)
-      {
-        // if last progress publish is less than 500ms ago then return
-        if (millis() - lastProgressPublish < 500)
-          return;
-        lastProgressPublish = millis();
-
-        uint8_t percent = (progress * 100) / total;
-        LOG_SERIAL_PRINTF_P(PSTR("Progress: %d%%\n"), percent);
-        String payload = String(F("{\"update_percentage\":")) + percent + '}';
-        _mqttMan.publish(resTopic.c_str(), payload.c_str(), true);
-      };
-
-      SystemState::shouldReboot = updateFirmware(version.c_str(), retMsg, progressCallback);
-    }
-
-    if (SystemState::shouldReboot)
-      retMsg = F("{\"update_percentage\":null,\"in_progress\":true}");
-    else
-    {
-      LOG_SERIAL_PRINTF_P(PSTR("Update failed: %s\n"), retMsg.c_str());
-      retMsg = F("{\"in_progress\":false}");
-
-      // mark that we need to publish the update status again
-      _needPublishUpdate = true;
-    }
-
-    // publish result
-    _mqttMan.publish(resTopic.c_str(), retMsg.c_str(), true);
-  }
+  // online firmware update requested on update/install
+  _mqttUpdate.handleMessage(_mqttMan, topic, payload, length);
 }
 
 //------------------------------------------
@@ -556,29 +506,12 @@ bool WPalaSensor::mqttPublishHassDiscovery()
   LOG_SERIAL_PRINTLN(F("Publish Home Assistant Discovery data"));
 
   // variables
-  JsonDocument json;
   String device;
   String uniqueIdPrefix;
 
   // ---------- Device ----------
 
-  // prepare unique id prefix
-  uniqueIdPrefix = F(CUSTOM_APP_MODEL "_");
-  uniqueIdPrefix += WifiMan::getMacAddress();
-  uniqueIdPrefix.replace(":", "");
-
-  // prepare device JSON
-  deserializeJson(json, F("{"
-                          "\"configuration_url\":\"http://" CUSTOM_APP_MODEL ".local\","
-                          "\"manufacturer\":\"" CUSTOM_APP_MANUFACTURER "\","
-                          "\"model\":\"" CUSTOM_APP_MODEL "\","
-                          "\"sw_version\":\"" VERSION "\""
-                          "}"));
-  json[F("identifiers")][0] = uniqueIdPrefix;
-  json[F("name")] = WiFi.getHostname();
-  serializeJson(json, device); // serialize to device String
-
-  json.clear();
+  hassMainDevice(uniqueIdPrefix, device);
 
   // ----- Call each application's discovery method -----
 
@@ -948,9 +881,8 @@ bool WPalaSensor::appInit(bool reInit /* = false */)
   // restart the refresh period
   _lastRefreshMillis = millis();
 
-  // flag to force publish update (init and reinit) and restart the daily period
-  _needPublishUpdate = true;
-  _lastPublishUpdateMillis = millis();
+  // publish update information (init and reinit) and restart the daily period
+  _mqttUpdate.request();
 
   return _ds18b20.getReady();
 }
@@ -1067,15 +999,8 @@ void WPalaSensor::appRun()
       _needRefresh = true;
     }
 
-    // request a publish update once a day
-    if (millis() - _lastPublishUpdateMillis >= 86400000UL)
-    {
-      _lastPublishUpdateMillis += 86400000UL;
-      _needPublishUpdate = true;
-    }
-
-    if (_needPublishUpdate && mqttPublishUpdate(_mqttMan))
-      _needPublishUpdate = false;
+    // publish update information when requested and once a day
+    _mqttUpdate.run(_mqttMan);
   }
 
   // request a refresh every refreshPeriod seconds
