@@ -839,32 +839,17 @@ void WPalaSensor::fillStatusJSON(JsonVariant json)
 // code to execute during initialization and reinitialization of the app
 bool WPalaSensor::appInit(bool reInit /* = false */)
 {
-  // Stop MQTT
-  _mqttMan.disconnect();
-
   // Init DAC
   _dac.begin();
   // configure DAC EEPROM for next boot (will be set only if EEPROM value is not the same)
   setDac(20.0F, true);
 
-  // if MQTT used so configure it
-  if (_ha.protocol == HaProtocol::Mqtt || _ha.cboxProtocol == CBoxProtocol::Mqtt)
-  {
-    // setup MQTT
-    // the largest packet that must fully fit in the buffer is the MQTT CONNECT packet
-    // (≈268 bytes worst-case: max baseTopic + max username/password + will topic).
-    // 512 gives a ×2 safety margin
-    _mqttMan.setBufferSize(512);
-    _mqttMan.setKeepAlive(_refreshPeriod + 15);
-    _mqttMan.setClient(_wifiClient).setServer(_ha.mqtt.hostname, _ha.mqtt.port);
-    _mqttMan.setBaseTopic(_ha.mqtt.baseTopic);
-    _mqttMan.setConnectedCallback(std::bind(&WPalaSensor::mqttConnectedCallback, this, std::placeholders::_1, std::placeholders::_2));
-    _mqttMan.setDisconnectedCallback(std::bind(&WPalaSensor::broadcastMqttStatus, this));
-    _mqttMan.setCallback(std::bind(&WPalaSensor::mqttCallback, this, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3));
-
-    // Connect
-    _mqttMan.connect(_ha.mqtt.username, _ha.mqtt.password);
-  }
+  // (re)start MQTT (only stopped if MQTT is not used)
+  _mqttMan.begin(_ha.protocol == HaProtocol::Mqtt || _ha.cboxProtocol == CBoxProtocol::Mqtt,
+                 _ha.mqtt.hostname, _ha.mqtt.port, _ha.mqtt.username, _ha.mqtt.password, _ha.mqtt.baseTopic, _refreshPeriod + 15,
+                 std::bind(&WPalaSensor::mqttConnectedCallback, this, std::placeholders::_1, std::placeholders::_2),
+                 std::bind(&WPalaSensor::mqttCallback, this, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3),
+                 std::bind(&WPalaSensor::broadcastMqttStatus, this));
 
   // initialize run variables
   _haTemperatureMillis = millis(); // keep last received HA temperature fresh

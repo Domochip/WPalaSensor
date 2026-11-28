@@ -134,7 +134,6 @@ private:
   float _pushedTemperature = 20.0;
   unsigned long _pushedTemperatureMillis = 0;
 
-  WiFiClient _wifiClient; // used by _mqttMan
   MQTTMan _mqttMan;
   SSEServer _sse;
 
