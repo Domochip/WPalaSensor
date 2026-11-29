@@ -782,7 +782,7 @@ bool WPalaSensor::appInit(bool reInit /* = false */)
 
   // (re)start MQTT (only stopped if MQTT is not used)
   _mqttMan.begin(_ha.protocol == HaProtocol::Mqtt || _ha.cboxProtocol == CBoxProtocol::Mqtt,
-                 _ha.mqtt.hostname, _ha.mqtt.port, _ha.mqtt.username, _ha.mqtt.password, _ha.mqtt.baseTopic, _refreshPeriod + 15,
+                 _ha.mqtt.hostname, _ha.mqtt.port, _ha.mqtt.username, _ha.mqtt.password, _ha.mqtt.baseTopic,
                  [this](MQTTMan *mqttMan, bool firstConnection)
                  { mqttConnectedCallback(mqttMan, firstConnection); },
                  [this](char *topic, uint8_t *payload, unsigned int length)
