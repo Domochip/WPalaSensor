@@ -111,8 +111,8 @@ private:
   bool _needRefresh = false;
   unsigned long _lastRefreshMillis = 0;
   uint8_t _skipTick = 0;
-  bool _needPublishHassDiscovery = false;
   MqttUpdate _mqttUpdate;
+  MqttHassDiscovery _mqttHassDiscovery;
 
   // Used in refresh method for logic and calculation
 

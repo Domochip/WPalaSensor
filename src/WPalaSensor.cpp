@@ -432,11 +432,8 @@ void WPalaSensor::mqttConnectedCallback(MQTTMan *mqttMan, bool firstConnection)
   // subscribe to update/install topic
   _mqttUpdate.subscribe(*mqttMan);
 
-  // subscribe to Home Assistant status topic
-  mqttSubscribeHassStatus(*mqttMan, _ha.mqtt.hassDiscoveryEnabled, _ha.mqtt.hassDiscoveryPrefix);
-
-  // raise flag to publish Home Assistant discovery data
-  _needPublishHassDiscovery = true;
+  // subscribe to Home Assistant status topic and request discovery publish
+  _mqttHassDiscovery.subscribe(*mqttMan, _ha.mqtt.hassDiscoveryEnabled, _ha.mqtt.hassDiscoveryPrefix);
 
   broadcastMqttStatus();
 
@@ -483,11 +480,8 @@ void WPalaSensor::mqttCallback(char *topic, uint8_t *payload, unsigned int lengt
   }
 
   // Home Assistant restarted: republish discovery then states (not retained)
-  if (isHassOnlineMessage(_ha.mqtt.hassDiscoveryEnabled, _ha.mqtt.hassDiscoveryPrefix, topic, payload, length))
-  {
-    _needPublishHassDiscovery = true;
+  if (_mqttHassDiscovery.handleMessage(topic, payload, length))
     return;
-  }
 
   // online firmware update requested on update/install
   _mqttUpdate.handleMessage(_mqttMan, topic, payload, length);
@@ -925,10 +919,10 @@ void WPalaSensor::appRun()
   {
     _mqttMan.loop();
 
-    // if Home Assistant discovery enabled and publish is needed (and publish is successful)
-    if (_ha.mqtt.hassDiscoveryEnabled && _needPublishHassDiscovery && mqttPublishHassDiscovery())
+    // publish Home Assistant discovery data when requested, then refresh
+    if (_mqttHassDiscovery.needPublish() && mqttPublishHassDiscovery())
     {
-      _needPublishHassDiscovery = false;
+      _mqttHassDiscovery.published();
       _needRefresh = true;
     }
 
