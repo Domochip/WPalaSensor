@@ -760,7 +760,7 @@ void WPalaSensor::fillStatusJSON(JsonVariant json)
   }
 
   // if MQTT used add MQTT connection count and last disconnection reason
-  if (_ha.protocol == HaProtocol::Mqtt || _ha.cboxProtocol == CBoxProtocol::Mqtt)
+  if (_mqttMan.enabled())
     _mqttMan.fillStatusJSON(json);
 
   char buf[10];
@@ -912,7 +912,7 @@ void WPalaSensor::appInitWebServer(WebServer &server)
 // Run for application
 void WPalaSensor::appRun()
 {
-  if (_ha.protocol == HaProtocol::Mqtt || _ha.cboxProtocol == CBoxProtocol::Mqtt)
+  if (_mqttMan.enabled())
   {
     _mqttMan.loop();
 
