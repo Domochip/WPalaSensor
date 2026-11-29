@@ -507,9 +507,6 @@ bool WPalaSensor::mqttPublishHassDiscovery()
 // Publish WPalaSensor Home Assistant Discovery entities
 void WPalaSensor::mqttPublishHassDiscovery(HassDiscoveryCtx &ctx)
 {
-  // MQTT connection entities (connect count and last disconnection reason)
-  mqttPublishHassMqttEntities(ctx);
-
   JsonDocument json;
 
   //
