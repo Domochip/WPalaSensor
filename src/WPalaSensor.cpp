@@ -440,7 +440,7 @@ void WPalaSensor::mqttConnectedCallback()
 
 //------------------------------------------
 // Callback used when an MQTT message arrived
-void WPalaSensor::mqttCallback(char *topic, uint8_t *payload, unsigned int length)
+void WPalaSensor::mqttMessageCallback(char *topic, uint8_t *payload, unsigned int length)
 {
   // if Home Automation is configured for MQTT and topic match
   if (_ha.protocol == HaProtocol::Mqtt && !strcmp(topic, _ha.mqtt.temperatureTopic))
@@ -496,7 +496,7 @@ bool WPalaSensor::mqttPublishHassDiscovery()
 
 //------------------------------------------
 // Publish WPalaSensor Home Assistant Discovery entities
-void WPalaSensor::mqttPublishHassDiscovery(HassDiscoveryCtx &ctx)
+void WPalaSensor::mqttPublishHassEntities(HassDiscoveryCtx &ctx)
 {
   JsonDocument json;
 
@@ -786,7 +786,7 @@ bool WPalaSensor::appInit(bool reInit /* = false */)
                  [this](bool) // first connection: nothing specific
                  { mqttConnectedCallback(); },
                  [this](char *topic, uint8_t *payload, unsigned int length)
-                 { mqttCallback(topic, payload, length); },
+                 { mqttMessageCallback(topic, payload, length); },
                  [this]()
                  { broadcastMqttStatus(); });
 

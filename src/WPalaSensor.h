@@ -145,9 +145,9 @@ private:
   void refresh();
   void broadcastMqttStatus();
   void mqttConnectedCallback();
-  void mqttCallback(char *topic, uint8_t *payload, unsigned int length);
+  void mqttMessageCallback(char *topic, uint8_t *payload, unsigned int length);
   bool mqttPublishHassDiscovery();
-  void mqttPublishHassDiscovery(HassDiscoveryCtx &ctx);
+  void mqttPublishHassEntities(HassDiscoveryCtx &ctx) override;
 
   void setConfigDefaultValues();
   bool parseConfigJSON(JsonVariant json, bool fromWebPage = false);
