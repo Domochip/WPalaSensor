@@ -144,7 +144,7 @@ private:
   void fetchCBoxTemperatureHttp();
   void refresh();
   void broadcastMqttStatus();
-  void mqttConnectedCallback(MQTTMan *mqttMan, bool firstConnection);
+  void mqttConnectedCallback();
   void mqttCallback(char *topic, uint8_t *payload, unsigned int length);
   bool mqttPublishHassDiscovery();
   void mqttPublishHassDiscovery(HassDiscoveryCtx &ctx);

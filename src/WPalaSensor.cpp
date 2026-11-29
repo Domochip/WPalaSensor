@@ -417,23 +417,23 @@ void WPalaSensor::broadcastMqttStatus()
 
 //------------------------------------------
 // Connect then Subscribe to MQTT
-void WPalaSensor::mqttConnectedCallback(MQTTMan *mqttMan, bool firstConnection)
+void WPalaSensor::mqttConnectedCallback()
 {
 
   // Subscribe to needed topic
   // if Home Automation is configured for MQTT
   if (_ha.protocol == HaProtocol::Mqtt)
-    mqttMan->subscribe(_ha.mqtt.temperatureTopic);
+    _mqttMan.subscribe(_ha.mqtt.temperatureTopic);
 
   // if Connection Box/PalaControl is configured for MQTT
   if (_ha.cboxProtocol == CBoxProtocol::Mqtt)
-    mqttMan->subscribe(_ha.mqtt.cboxT1Topic);
+    _mqttMan.subscribe(_ha.mqtt.cboxT1Topic);
 
   // subscribe to update/install topic
-  _mqttUpdate.subscribe(*mqttMan);
+  _mqttUpdate.subscribe(_mqttMan);
 
   // subscribe to Home Assistant status topic and request discovery publish
-  _mqttHassDiscovery.subscribe(*mqttMan, _ha.mqtt.hassDiscoveryEnabled, _ha.mqtt.hassDiscoveryPrefix);
+  _mqttHassDiscovery.subscribe(_mqttMan, _ha.mqtt.hassDiscoveryEnabled, _ha.mqtt.hassDiscoveryPrefix);
 
   broadcastMqttStatus();
 }
@@ -783,8 +783,8 @@ bool WPalaSensor::appInit(bool reInit /* = false */)
   // (re)start MQTT (only stopped if MQTT is not used)
   _mqttMan.begin(_ha.protocol == HaProtocol::Mqtt || _ha.cboxProtocol == CBoxProtocol::Mqtt,
                  _ha.mqtt.hostname, _ha.mqtt.port, _ha.mqtt.username, _ha.mqtt.password, _ha.mqtt.baseTopic,
-                 [this](MQTTMan *mqttMan, bool firstConnection)
-                 { mqttConnectedCallback(mqttMan, firstConnection); },
+                 [this](bool) // first connection: nothing specific
+                 { mqttConnectedCallback(); },
                  [this](char *topic, uint8_t *payload, unsigned int length)
                  { mqttCallback(topic, payload, length); },
                  [this]()
