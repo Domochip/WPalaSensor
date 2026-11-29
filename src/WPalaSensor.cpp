@@ -436,9 +436,6 @@ void WPalaSensor::mqttConnectedCallback(MQTTMan *mqttMan, bool firstConnection)
   _mqttHassDiscovery.subscribe(*mqttMan, _ha.mqtt.hassDiscoveryEnabled, _ha.mqtt.hassDiscoveryPrefix);
 
   broadcastMqttStatus();
-
-  // To be removed at 2027-06-12: clean retained message on base topic (used in early versions)
-  mqttMan->publish(_mqttMan.getBaseTopic(), "", true);
 }
 
 //------------------------------------------
