@@ -1,8 +1,8 @@
-<!-- one form (#f, saved as /sc2) in four cards: Sensor, Home Automation, WPalaControl / CBox, MQTT -->
+<!-- one form (#f, saved as /sc2) in four cards: Output to the stove, Home Automation sensor, Stove feedback, MQTT -->
 <!-- settings of an unused protocol are in a disabled fieldset: not sent, so the firmware keeps their values -->
 <form id="f" style="display:grid;gap:16px">
     <div class="card">
-        <div class="card-h"><h2>Sensor<span id="l" class="ld">Loading...</span></h2></div>
+        <div class="card-h"><h2>Output to the stove<span id="l" class="ld">Loading...</span></h2></div>
         <div class="card-b fields">
             <div class="field">
                 <label for="rp">Refresh period</label>
@@ -23,7 +23,7 @@
             <div class="actions-list">
                 <div>
                     <div class="txt"><b>Calibration</b><span>Simulate 10°, 20° and 30° and adjust each one until the stove displays it, then calculate the coefficients.</span></div>
-                    <button type="button" class="btn" id="calibButton">Show</button>
+                    <button type="button" class="btn" id="calibButton">Calibrate</button>
                 </div>
             </div>
             <div class="reveal" id="calibReveal"><div><div class="inner fields">
@@ -64,7 +64,7 @@
 
     <div class="card">
         <div class="card-h">
-            <h2>Home Automation</h2>
+            <h2>Home Automation sensor</h2>
             <span class="sub"><a href="https://github.com/Domochip/WPalaSensor" target="_blank">Documentation ↗</a></span>
         </div>
         <div class="card-b fields">
@@ -188,13 +188,13 @@
     </div>
 
     <div class="card">
-        <div class="card-h"><h2>WPalaControl / CBox</h2></div>
+        <div class="card-h"><h2>Stove feedback</h2></div>
         <div class="card-b fields">
             <div class="field">
                 <label for="cbproto">Protocol</label>
                 <select id="cbproto" name="cbproto">
                     <option value="0">Disabled</option>
-                    <option value="1">ConnectionBox</option>
+                    <option value="1">WPalaControl/ConnectionBox</option>
                     <option value="2">MQTT</option>
                 </select>
                 <div class="help">Source of the temperature measured by the stove, used to correct the temperature sent to it.</div>
@@ -209,7 +209,7 @@
 
                 <div class="reveal" id="cbhe"><div><fieldset class="inner fields" disabled>
                     <div class="field">
-                        <label for="cbhip">ConnectionBox IP</label>
+                        <label for="cbhip">WPalaControl/ConnectionBox IP</label>
                         <input type="text" id="cbhip" name="cbhip" required pattern="((^|\.)((25[0-5])|(2[0-4]\d)|(1\d\d)|([1-9]?\d))){4}$" class="mono">
                     </div>
                 </fieldset></div></div>
@@ -225,11 +225,11 @@
         </div>
     </div>
 
-    <!-- MQTT server: used when Home Automation or WPalaControl / CBox uses MQTT -->
+    <!-- MQTT server: used when the Home Automation sensor or the Stove feedback uses MQTT -->
     <div class="card">
         <div class="card-h"><h2>MQTT</h2></div>
         <div class="card-b">
-            <div class="help" id="mqttUnused">Used when Home Automation or WPalaControl / CBox uses MQTT.</div>
+            <div class="help" id="mqttUnused">Used when the Home Automation sensor or the Stove feedback uses MQTT.</div>
             <div class="reveal" id="mqttReveal"><div><fieldset class="fields" id="mqtte" disabled>
                 <div class="row2">
                     <div class="field">
@@ -287,13 +287,13 @@
     const sectionsBySelect = {
         haproto: { hae: ['1', '2'], hahe: ['1'], hame: ['2'] },                   // HA protocol: HTTP, MQTT
         hahtype: { hah0: ['0'], hah1: ['1'], 'hah0-1': ['0', '1'], hah2: ['2'] }, // HA HTTP type: Jeedom, Fibaro, Home Assistant
-        cbproto: { cbe: ['1', '2'], cbhe: ['1'], cbme: ['2'] },                   // CBox protocol: ConnectionBox, MQTT
+        cbproto: { cbe: ['1', '2'], cbhe: ['1'], cbme: ['2'] },                   // CBox protocol: WPalaControl/ConnectionBox, MQTT
     };
     for (const [selectId, sections] of Object.entries(sectionsBySelect)) {
         $('#' + selectId, root).addEventListener('change', function () {
             for (const [sectionId, values] of Object.entries(sections))
                 setSection(sectionId, values.includes(this.value));
-            // MQTT server settings are needed when Home Automation or WPalaControl / CBox uses MQTT
+            // MQTT server settings are needed when the Home Automation sensor or the Stove feedback uses MQTT
             const mqtt = $('#haproto', root).value === '2' || $('#cbproto', root).value === '2';
             setSection('mqttReveal', mqtt);
             $('#mqttUnused', root).hidden = mqtt;
@@ -308,7 +308,7 @@
 
     $('#calibButton', root).addEventListener('click', function () {
         const open = $('#calibReveal', root).classList.toggle('open');
-        this.textContent = open ? 'Hide' : 'Show';
+        this.textContent = open ? 'Close' : 'Calibrate';
         $('#twentyRefreshPeriodDuration', root).textContent = $('#rp', root).value * 20;
     });
 
