@@ -107,6 +107,7 @@ private:
 
   SingleDS18B20 _ds18b20;
   MCP4725 _dac;
+  bool _dacConnected = false;
 
   bool _needRefresh = false;
   unsigned long _lastRefreshMillis = 0;
