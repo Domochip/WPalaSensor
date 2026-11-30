@@ -1,319 +1,331 @@
-<h2 class="content-subhead">Sensor Simulator<span id="l" class="ld">Loading...</span></h2>
-<form class="pure-form pure-form-aligned" id='f'>
-    <fieldset>
-
-        <div class="pure-control-group">
-            <label for="rp">Refresh Period</label>
-            <input type='number' id='rp' name='rp' min='15' max='300' required>
-            <span class="pure-form-message-inline">seconds</span>
-        </div>
-
-        <h3 class="content-subhead">Calibration</h3>
-        <div class="pure-control-group">
-            <label>Calibrator</label>
-            <button type="button" class="pure-button btn-ok" id="calibButton">Show</button>
-        </div>
-        <div id='calib' class='panel' style='display:none'>
-
-            <h2 class="content-subhead">Step 1 : Thermistor simulator calibration</h2>
-            <em>All buttons of this section stop the WPalaSensor refresh for 20 periods (<span
-                    id="twentyRefreshPeriodDuration"></span> seconds).</em><br>
-            <em>This allows you to adjust the thermistor and see the result on the stove display.</em><br>
-
-            <br>
-            <div class="pure-control-group">
-                <label for="set10">Set Thermistor to 10°</label>
-                <input type='button' id='set10' value='Set Thermistor to 10°'><span id='set10res'></span>
-            </div>
-            <div class="pure-control-group">
-                <label for="set10d">Adjust to get 10.0° on stove display</label>
-                <input type='button' id='set10d' value='-'><input type='button' id='set10u' value='+'>
+<!-- one form (#f, saved as /sc2) in four cards: Sensor, Home Automation, WPalaControl / CBox, MQTT -->
+<!-- settings of an unused protocol are in a disabled fieldset: not sent, so the firmware keeps their values -->
+<form id="f" style="display:grid;gap:16px">
+    <div class="card">
+        <div class="card-h"><h2>Sensor<span id="l" class="ld">Loading...</span></h2></div>
+        <div class="card-b fields">
+            <div class="field">
+                <label for="rp">Refresh period</label>
+                <input type="number" id="rp" name="rp" min="15" max="300" required placeholder="15 to 300" class="mono">
+                <div class="help">In seconds: how often the temperature sent to the stove is updated.</div>
             </div>
 
-            <br>
-            <div class="pure-control-group">
-                <label for="set20">Set Thermistor to 20°</label>
-                <input type='button' id='set20' value='Set Thermistor to 20°'><span id='set20res'></span>
-            </div>
-            <div class="pure-control-group">
-                <label for="set20d">Adjust to get 20.0° on stove display</label>
-                <input type='button' id='set20d' value='-'><input type='button' id='set20u' value='+'>
-            </div>
-
-            <br>
-            <div class="pure-control-group">
-                <label for="set30">Set Thermistor to 30°</label>
-                <input type='button' id='set30' value='Set Thermistor to 30°'><span id='set30res'></span>
-            </div>
-            <div class="pure-control-group">
-                <label for="set30d">Adjust to get 30.0° on stove display</label>
-                <input type='button' id='set30d' value='-'><input type='button' id='set30u' value='+'>
+            <div class="field">
+                <label>Thermistor coefficients (Steinhart-Hart)</label>
+                <div class="row2" style="grid-template-columns:1fr 1fr 1fr">
+                    <input type="number" id="sha" name="sha" step="0.0000000000000001" title="Coeff A" placeholder="A" class="mono">
+                    <input type="number" id="shb" name="shb" step="0.0000000000000001" title="Coeff B" placeholder="B" class="mono">
+                    <input type="number" id="shc" name="shc" step="0.0000000000000001" title="Coeff C" placeholder="C" class="mono">
+                </div>
+                <div class="help">Calculated by the calibration below, to match the temperature shown by the stove.</div>
             </div>
 
-            <h2 class="content-subhead">Step 2 : calculate</h2>
-
-            <div class="pure-control-group">
-                <label for="calc">Calculate new Coeff A,B and C</label>
-                <input type='button' id='calc' value='Run Calculation'><span id='calcres'></span>
-            </div>
-        </div>
-        <div class="pure-control-group">
-            <label for="sha">Coeff A</label>
-            <input type='number' id='sha' name='sha' step="0.0000000000000001" size=30>
-        </div>
-        <div class="pure-control-group">
-            <label for="shb">Coeff B</label>
-            <input type='number' id='shb' name='shb' step="0.0000000000000001" size=30>
-        </div>
-        <div class="pure-control-group">
-            <label for="shc">Coeff C</label>
-            <input type='number' id='shc' name='shc' step="0.0000000000000001" size=30>
-        </div>
-
-        <h3 class="content-subhead">Home Automation</h3>
-
-        <div class="pure-control-group">
-            <label for="haproto">Protocol</label>
-            <select id='haproto' name='haproto'>
-                <option value="0">Disabled</option>
-                <option value="1">HTTP</option>
-                <option value="2">MQTT</option>
-            </select>
-        </div>
-
-
-        <div id='hae' style='display:none'>
-
-            <div class="pure-control-group">
-                <label for="hatt">No Response Timeout</label>
-                <input type='number' id='hatt' name='hatt' min='0' max='3601'>
-                <span class="pure-form-message-inline">seconds</span>
-                <span id="hatti" class="infotip" data-tip="hattidiv">?</span>
-            </div>
-
-            <div class="pure-control-group" id="hattidiv" style="display:none;">
-                <label></label>
-                <div class="infotipdiv">
-                    If no Home Automation temperature is retrieved/received within this time, local temperature sensor
-                    will be used.
+            <div class="actions-list">
+                <div>
+                    <div class="txt"><b>Calibration</b><span>Simulate 10°, 20° and 30° and adjust each one until the stove displays it, then calculate the coefficients.</span></div>
+                    <button type="button" class="btn" id="calibButton">Show</button>
                 </div>
             </div>
-
-            <div id='hahe'>
-
-                <div class="pure-control-group">
-                    <label for="hahtype">Type</label>
-                    <select id='hahtype' name='hahtype'>
-                        <option value="0">Jeedom Virtual</option>
-                        <option value="1">Fibaro</option>
-                        <option value="2">Home Assistant</option>
-                    </select>
-                </div>
-
-                <div class="pure-control-group">
-                    <label for="hahhost">Hostname</label>
-                    <input type='text' id='hahhost' name='hahhost' maxlength='64' pattern='[A-Za-z0-9-.]+' size='50'
-                        placeholder="IP or DNS Name">
-                    <span class="pure-form-message-inline">(Hostname should match with certificate name if SSL/TLS is
-                        enabled)</span>
-                </div>
-
-                <div class="pure-control-group">
-                    <label for="hahtls">SSL/TLS</label>
-                    <input type='checkbox' id='hahtls' name='hahtls'>
-                </div>
-
-                <div id='hah0'>
-                    <div class="pure-control-group">
-                        <label for="hahjak">ApiKey</label>
-                        <input type='password' id='hahjak' name='hahjak' maxlength='48' pattern='[A-Za-z0-9-.]+' size=50
-                            title='APIKey from Jeedom configuration webpage'>
+            <div class="reveal" id="calibReveal"><div><div class="inner fields">
+                <div class="help">Each button pauses the sensor refresh for 20 periods (<span id="twentyRefreshPeriodDuration"></span> seconds), so the stove display can be checked.</div>
+                <div class="actions-list">
+                    <div>
+                        <div class="txt"><b>Step 1: 10°</b><span>Adjust until the stove displays 10.0° <span id="set10res"></span></span></div>
+                        <span style="display:flex;gap:6px">
+                            <button type="button" class="btn sm" id="set10">Set 10°</button>
+                            <button type="button" class="btn sm" id="set10d" title="Lower">−</button>
+                            <button type="button" class="btn sm" id="set10u" title="Raise">+</button>
+                        </span>
+                    </div>
+                    <div>
+                        <div class="txt"><b>Step 2: 20°</b><span>Adjust until the stove displays 20.0° <span id="set20res"></span></span></div>
+                        <span style="display:flex;gap:6px">
+                            <button type="button" class="btn sm" id="set20">Set 20°</button>
+                            <button type="button" class="btn sm" id="set20d" title="Lower">−</button>
+                            <button type="button" class="btn sm" id="set20u" title="Raise">+</button>
+                        </span>
+                    </div>
+                    <div>
+                        <div class="txt"><b>Step 3: 30°</b><span>Adjust until the stove displays 30.0° <span id="set30res"></span></span></div>
+                        <span style="display:flex;gap:6px">
+                            <button type="button" class="btn sm" id="set30">Set 30°</button>
+                            <button type="button" class="btn sm" id="set30d" title="Lower">−</button>
+                            <button type="button" class="btn sm" id="set30u" title="Raise">+</button>
+                        </span>
+                    </div>
+                    <div>
+                        <div class="txt"><b>Calculate</b><span>New coefficients A, B and C from the three steps <span id="calcres"></span></span></div>
+                        <button type="button" class="btn sm primary" id="calc">Calculate</button>
                     </div>
                 </div>
-
-                <div id='hah1'>
-                    <div class="pure-control-group">
-                        <label for="hahfuser">Username</label>
-                        <input type='text' id='hahfuser' name='hahfuser' maxlength='64'>
-                    </div>
-                    <div class="pure-control-group">
-                        <label for="hahfpass">Password</label>
-                        <input type='password' id='hahfpass' name='hahfpass' maxlength='64'>
-                    </div>
-                </div>
-                <div id='hah0-1'> <!-- common for hah0 and hah1 -->
-                    <div class="pure-control-group">
-                        <label for="hahtempid">Temperature Id</label>
-                        <input type='number' id='hahtempid' name='hahtempid' min='0' max='65535'>
-                        <span class="pure-form-message-inline">(Command Or Device Id)</span>
-                    </div>
-                </div>
-
-                <div id='hah2'>
-                    <div class="pure-control-group">
-                        <label for="hahhallat">Long-lived Access Token</label>
-                        <input type='password' id='hahhallat' name='hahhallat' maxlength='183'>
-                    </div>
-                    <div class="pure-control-group">
-                        <label for="hahhaei">Temperature Entity Id</label>
-                        <input type='text' id='hahhaei' name='hahhaei' maxlength='64'>
-                        <span class="pure-form-message-inline">(like sensor.average_temperature)</span>
-                    </div>
-                </div>
-            </div>
-
-            <div id='hame'>
-
-                <div class="pure-control-group">
-                    <label for="hamtemptopic">Temperature Topic</label>
-                    <input type='text' id='hamtemptopic' name='hamtemptopic' maxlength='64'>
-                </div>
-                <div class="pure-control-group">
-                    <label for="hamtempisjson">JSON Payload</label>
-                    <input type='checkbox' id='hamtempisjson' name='hamtempisjson'>
-                </div>
-                <div class="pure-control-group" id="hamtempkeydiv" style="display:none">
-                    <label for="hamtempkey">Temperature Key</label>
-                    <input type='text' id='hamtempkey' name='hamtempkey' maxlength='16'>
-                </div>
-            </div>
+            </div></div></div>
         </div>
+    </div>
 
-        <h3 class="content-subhead">WPalaControl / CBox</h3>
-
-        <div class="pure-control-group">
-            <label for="cbproto">Protocol</label>
-            <select id='cbproto' name='cbproto'>
-                <option value="0">Disabled</option>
-                <option value="1">ConnectionBox</option>
-                <option value="2">MQTT</option>
-            </select>
+    <div class="card">
+        <div class="card-h">
+            <h2>Home Automation</h2>
+            <span class="sub"><a href="https://github.com/Domochip/WPalaSensor" target="_blank">Documentation ↗</a></span>
         </div>
-
-        <div id='cbe' style='display:none'>
-
-            <div class="pure-control-group">
-                <label for="cbtt">No Response Timeout</label>
-                <input type='number' id='cbtt' name='cbtt' min='0' max='3601'>
-                <span class="pure-form-message-inline">seconds</span>
-                <span id="cbtti" class="infotip" data-tip="cbttidiv">?</span>
+        <div class="card-b fields">
+            <div class="field">
+                <label for="haproto">Protocol</label>
+                <select id="haproto" name="haproto">
+                    <option value="0">Disabled</option>
+                    <option value="1">HTTP</option>
+                    <option value="2">MQTT</option>
+                </select>
+                <div class="help">Source of the room temperature sent to the stove.</div>
             </div>
 
-            <div class="pure-control-group" id="cbttidiv" style="display:none;">
-                <label></label>
-                <div class="infotipdiv">
-                    If no stove temperature is retrieved/received within this time, feedback correction will be disabled
-                    until we get a new stove temperature value.
+            <div class="reveal" id="hae"><div><fieldset class="inner fields" disabled>
+                <div class="field">
+                    <label for="hatt">No response timeout</label>
+                    <input type="number" id="hatt" name="hatt" min="0" max="3601" class="mono">
+                    <div class="help">In seconds. Without a temperature from Home Automation for this time, the built-in sensor is used.</div>
                 </div>
-            </div>
 
-            <div id='cbhe'>
+                <!-- HTTP -->
+                <div class="reveal" id="hahe"><div><fieldset class="inner fields" disabled>
+                    <div class="row2">
+                        <div class="field">
+                            <label for="hahtype">Type</label>
+                            <select id="hahtype" name="hahtype">
+                                <option value="0">Jeedom Virtual</option>
+                                <option value="1">Fibaro</option>
+                                <option value="2">Home Assistant</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="hahhost">Hostname</label>
+                            <input type="text" id="hahhost" name="hahhost" required maxlength="64" pattern="[A-Za-z0-9\-.]+" placeholder="IP or DNS name" class="mono">
+                        </div>
+                    </div>
+                    <label class="switch">
+                        <span class="txt"><b>SSL/TLS</b><span>The hostname must then match the certificate name</span></span>
+                        <input type="checkbox" id="hahtls" name="hahtls">
+                    </label>
 
-                <div class="pure-control-group">
-                    <label for="cbhip">ConnectionBox IP</label>
-                    <input type='text' id='cbhip' name='cbhip'
-                        pattern='((^|\.)((25[0-5])|(2[0-4]\d)|(1\d\d)|([1-9]?\d))){4}$'>
-                </div>
-            </div>
+                    <!-- Jeedom -->
+                    <div class="reveal" id="hah0"><div><fieldset class="inner fields" disabled>
+                        <div class="field">
+                            <label for="hahjak">API key</label>
+                            <div class="pw">
+                                <input type="password" id="hahjak" name="hahjak" maxlength="48" pattern="[A-Za-z0-9\-.]+" title="API key from the Jeedom configuration page">
+                                <button type="button" title="Show / hide">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                                </button>
+                            </div>
+                        </div>
+                    </fieldset></div></div>
 
-            <div id='cbme'>
+                    <!-- Fibaro -->
+                    <div class="reveal" id="hah1"><div><fieldset class="inner fields" disabled>
+                        <div class="row2">
+                            <div class="field">
+                                <label for="hahfuser">Username</label>
+                                <input type="text" id="hahfuser" name="hahfuser" maxlength="64">
+                            </div>
+                            <div class="field">
+                                <label for="hahfpass">Password</label>
+                                <div class="pw">
+                                    <input type="password" id="hahfpass" name="hahfpass" maxlength="64">
+                                    <button type="button" title="Show / hide">
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </fieldset></div></div>
 
-                <div class="pure-control-group">
-                    <label for="cbmt1topic">Stove/T1 Topic</label>
-                    <input type='text' id='cbmt1topic' name='cbmt1topic' maxlength='32'>
-                </div>
-            </div>
+                    <!-- Jeedom and Fibaro -->
+                    <div class="reveal" id="hah0-1"><div><fieldset class="inner fields" disabled>
+                        <div class="field">
+                            <label for="hahtempid">Temperature id</label>
+                            <input type="number" id="hahtempid" name="hahtempid" min="0" max="65535" class="mono">
+                            <div class="help">Command or device id.</div>
+                        </div>
+                    </fieldset></div></div>
+
+                    <!-- Home Assistant -->
+                    <div class="reveal" id="hah2"><div><fieldset class="inner fields" disabled>
+                        <div class="field">
+                            <label for="hahhallat">Long-lived access token</label>
+                            <div class="pw">
+                                <input type="password" id="hahhallat" name="hahhallat" maxlength="183">
+                                <button type="button" title="Show / hide">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label for="hahhaei">Temperature entity id</label>
+                            <input type="text" id="hahhaei" name="hahhaei" maxlength="64" placeholder="sensor.average_temperature" class="mono">
+                        </div>
+                    </fieldset></div></div>
+                </fieldset></div></div>
+
+                <!-- MQTT -->
+                <div class="reveal" id="hame"><div><fieldset class="inner fields" disabled>
+                    <div class="field">
+                        <label for="hamtemptopic">Temperature topic</label>
+                        <input type="text" id="hamtemptopic" name="hamtemptopic" required maxlength="64" class="mono">
+                        <div class="help">The MQTT server is set in the MQTT card below.</div>
+                    </div>
+                    <label class="switch">
+                        <span class="txt"><b>JSON payload</b><span>The temperature is a value inside a JSON message</span></span>
+                        <input type="checkbox" id="hamtempisjson" name="hamtempisjson">
+                    </label>
+                    <div class="reveal" id="hamtempkeyReveal"><div><fieldset class="inner fields" disabled>
+                        <div class="field">
+                            <label for="hamtempkey">Temperature key</label>
+                            <input type="text" id="hamtempkey" name="hamtempkey" required maxlength="16" class="mono">
+                        </div>
+                    </fieldset></div></div>
+                </fieldset></div></div>
+            </fieldset></div></div>
         </div>
+    </div>
 
-        <div id='mqtte' style='display:none'>
-            <h3 class="content-subhead">MQTT</h3>
-
-            <div class="pure-control-group">
-                <label for="hamhost">Hostname</label>
-                <input type='text' id='hamhost' name='hamhost' maxlength='64' pattern='[A-Za-z0-9-.]+' size='50'
-                    placeholder="IP or DNS Name">
-            </div>
-            <div class="pure-control-group">
-                <label for="hamport">Port</label>
-                <input type='number' id='hamport' name='hamport' min='1' max='65535' placeholder="1883">
-            </div>
-            <div class="pure-control-group">
-                <label for="hamu">Username</label>
-                <input type='text' id='hamu' name='hamu' maxlength='32' placeholder="optional">
-            </div>
-            <div class="pure-control-group">
-                <label for="hamp">Password</label>
-                <input type='password' id='hamp' name='hamp' maxlength='64' placeholder="optional">
-            </div>
-            <div class="pure-control-group">
-                <label for="hambt">Base Topic</label>
-                <input type='text' id='hambt' name='hambt' maxlength='64'>
-                <span id="hambti" class="infotip" data-tip="hambtidiv">?</span>
+    <div class="card">
+        <div class="card-h"><h2>WPalaControl / CBox</h2></div>
+        <div class="card-b fields">
+            <div class="field">
+                <label for="cbproto">Protocol</label>
+                <select id="cbproto" name="cbproto">
+                    <option value="0">Disabled</option>
+                    <option value="1">ConnectionBox</option>
+                    <option value="2">MQTT</option>
+                </select>
+                <div class="help">Source of the temperature measured by the stove, used to correct the temperature sent to it.</div>
             </div>
 
-            <div class="pure-control-group" id="hambtidiv" style="display:none;">
-                <label></label>
-                <div class="infotipdiv">
-                    Base Topic placeholders : <br>
-                    <b>$sn$</b> : Serial Number of this device<br>
-                    <b>$mac$</b> : WiFi MAC address of this device<br>
-                    <b>$model$</b> : Model of this device<br>
-                    Ex : DomoChip/<b>$sn$</b> or <b>$model$</b>/<b>$mac$</b>
+            <div class="reveal" id="cbe"><div><fieldset class="inner fields" disabled>
+                <div class="field">
+                    <label for="cbtt">No response timeout</label>
+                    <input type="number" id="cbtt" name="cbtt" min="0" max="3601" class="mono">
+                    <div class="help">In seconds. Without a stove temperature for this time, the correction is disabled until a new value is received.</div>
                 </div>
-            </div>
-            <div class="pure-control-group">
-                <label for="hamhassde">Home Assistant Discovery</label>
-                <input id='hamhassde' name='hamhassde' type="checkbox">
-            </div>
+
+                <div class="reveal" id="cbhe"><div><fieldset class="inner fields" disabled>
+                    <div class="field">
+                        <label for="cbhip">ConnectionBox IP</label>
+                        <input type="text" id="cbhip" name="cbhip" required pattern="((^|\.)((25[0-5])|(2[0-4]\d)|(1\d\d)|([1-9]?\d))){4}$" class="mono">
+                    </div>
+                </fieldset></div></div>
+
+                <div class="reveal" id="cbme"><div><fieldset class="inner fields" disabled>
+                    <div class="field">
+                        <label for="cbmt1topic">Stove T1 topic</label>
+                        <input type="text" id="cbmt1topic" name="cbmt1topic" required maxlength="32" class="mono">
+                        <div class="help">The MQTT server is set in the MQTT card below.</div>
+                    </div>
+                </fieldset></div></div>
+            </fieldset></div></div>
         </div>
-        <div class="pure-controls">
-            <input type='submit' value='Save' class="pure-button pure-button-primary" disabled>
+    </div>
+
+    <!-- MQTT server: used when Home Automation or WPalaControl / CBox uses MQTT -->
+    <div class="card">
+        <div class="card-h"><h2>MQTT</h2></div>
+        <div class="card-b">
+            <div class="help" id="mqttUnused">Used when Home Automation or WPalaControl / CBox uses MQTT.</div>
+            <div class="reveal" id="mqttReveal"><div><fieldset class="fields" id="mqtte" disabled>
+                <div class="row2">
+                    <div class="field">
+                        <label for="hamhost">Broker</label>
+                        <input type="text" id="hamhost" name="hamhost" required maxlength="64" pattern="[A-Za-z0-9\-.]+" placeholder="IP or DNS name" class="mono">
+                    </div>
+                    <div class="field">
+                        <label for="hamport">Port</label>
+                        <input type="number" id="hamport" name="hamport" min="1" max="65535" placeholder="1883" class="mono">
+                    </div>
+                </div>
+                <div class="row2">
+                    <div class="field">
+                        <label for="hamu">Username</label>
+                        <input type="text" id="hamu" name="hamu" maxlength="32" placeholder="optional">
+                    </div>
+                    <div class="field">
+                        <label for="hamp">Password</label>
+                        <div class="pw">
+                            <input type="password" id="hamp" name="hamp" maxlength="64" placeholder="optional">
+                            <button type="button" title="Show / hide">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="hambt">Base topic</label>
+                    <input type="text" id="hambt" name="hambt" required maxlength="64" class="mono">
+                    <div class="help">Placeholders: <b>$sn$</b> serial number, <b>$mac$</b> MAC address, <b>$model$</b> model. Ex: <span class="mono">DomoChip/$sn$</span></div>
+                </div>
+                <label class="switch">
+                    <span class="txt"><b>Home Assistant discovery</b><span>Announce the sensor entities automatically</span></span>
+                    <input id="hamhassde" name="hamhassde" type="checkbox">
+                </label>
+            </fieldset></div></div>
         </div>
-    </fieldset>
+    </div>
 </form>
-<span id='r'></span>
 
 <script>
     // Runs as this part's init function (see registerPart in index_template.html):
     //   root : this part's <div data-part> element, query it with $('#x', root)
     //   id   : this part's id ('2'), used in API endpoints like '/gc' + id
 
-    // each "?" info tip toggles the help block named by its data-tip attribute
-    root.querySelectorAll('.infotip[data-tip]').forEach(tip => {
-        tip.addEventListener('click', function () {
-            const help = $('#' + tip.dataset.tip, root);
-            help.style.display = (help.style.display == '' ? 'none' : '');
+    // opens or closes a .reveal section; its fieldset is disabled when closed (fields not sent nor validated)
+    function setSection(sectionId, open) {
+        const section = $('#' + sectionId, root);
+        section.classList.toggle('open', open);
+        const fieldset = section.querySelector('fieldset');
+        if (fieldset) fieldset.disabled = !open;
+    }
+
+    // sections shown by each select: { select id: { section id: values for which it is shown } }
+    const sectionsBySelect = {
+        haproto: { hae: ['1', '2'], hahe: ['1'], hame: ['2'] },                   // HA protocol: HTTP, MQTT
+        hahtype: { hah0: ['0'], hah1: ['1'], 'hah0-1': ['0', '1'], hah2: ['2'] }, // HA HTTP type: Jeedom, Fibaro, Home Assistant
+        cbproto: { cbe: ['1', '2'], cbhe: ['1'], cbme: ['2'] },                   // CBox protocol: ConnectionBox, MQTT
+    };
+    for (const [selectId, sections] of Object.entries(sectionsBySelect)) {
+        $('#' + selectId, root).addEventListener('change', function () {
+            for (const [sectionId, values] of Object.entries(sections))
+                setSection(sectionId, values.includes(this.value));
+            // MQTT server settings are needed when Home Automation or WPalaControl / CBox uses MQTT
+            const mqtt = $('#haproto', root).value === '2' || $('#cbproto', root).value === '2';
+            setSection('mqttReveal', mqtt);
+            $('#mqttUnused', root).hidden = mqtt;
         });
+    }
+
+    $('#hamtempisjson', root).addEventListener('change', function () {
+        setSection('hamtempkeyReveal', this.checked);
+    });
+
+    // -- Calibration --------------------------------------------------------------
+
+    $('#calibButton', root).addEventListener('click', function () {
+        const open = $('#calibReveal', root).classList.toggle('open');
+        this.textContent = open ? 'Hide' : 'Show';
+        $('#twentyRefreshPeriodDuration', root).textContent = $('#rp', root).value * 20;
     });
 
     function getSteinhartHart(R1, T1, R2, T2, R3, T3) {
         T1 = T1 + 273.15; T2 = T2 + 273.15; T3 = T3 + 273.15;
 
-        var L1 = Math.log(R1); var L2 = Math.log(R2); var L3 = Math.log(R3);
+        const L1 = Math.log(R1), L2 = Math.log(R2), L3 = Math.log(R3);
+        const Y1 = 1 / T1, Y2 = 1 / T2, Y3 = 1 / T3;
 
-        var Y1 = 1 / T1; var Y2 = 1 / T2; var Y3 = 1 / T3;
+        const Lambda2 = (Y2 - Y1) / (L2 - L1);
+        const Lambda3 = (Y3 - Y1) / (L3 - L1);
 
-        var Lambda2 = (Y2 - Y1) / (L2 - L1);
-        var Lambda3 = (Y3 - Y1) / (L3 - L1);
-
-        var C = ((Lambda3 - Lambda2) / (L3 - L2)) / (L1 + L2 + L3);
-        var B = Lambda2 - C * (L1 * L1 + L1 * L2 + L2 * L2);
-        var A = Y1 - (B + L1 * L1 * C) * L1;
+        const C = ((Lambda3 - Lambda2) / (L3 - L2)) / (L1 + L2 + L3);
+        const B = Lambda2 - C * (L1 * L1 + L1 * L2 + L2 * L2);
+        const A = Y1 - (B + L1 * L1 * C) * L1;
         return [A, B, C];
     }
-
-    $("#calibButton", root).addEventListener('click', function () {
-        if ($("#calib", root).style.display == 'none') {
-            $("#calibButton", root).textContent = 'Hide';
-            $("#calib", root).style.display = '';
-            $("#twentyRefreshPeriodDuration", root).innerText = $("#rp", root).value * 20;
-        }
-        else {
-            $("#calibButton", root).textContent = 'Show';
-            $("#calib", root).style.display = 'none';
-        }
-    });
-
 
     // thermistor resistance read back from the device at each calibration step, by step temperature (10, 20, 30)
     const resistances = {};
@@ -331,20 +343,14 @@
         });
     }
 
-    addClickListener("#set10", "{\"temperature\":10}", 10, "#set10res");
-    addClickListener("#set10d", "{\"down\":1}", 10, "#set10res");
-    addClickListener("#set10u", "{\"up\":1}", 10, "#set10res");
+    for (const temperature of [10, 20, 30]) {
+        addClickListener('#set' + temperature, `{"temperature":${temperature}}`, temperature, '#set' + temperature + 'res');
+        addClickListener('#set' + temperature + 'd', '{"down":1}', temperature, '#set' + temperature + 'res');
+        addClickListener('#set' + temperature + 'u', '{"up":1}', temperature, '#set' + temperature + 'res');
+    }
 
-    addClickListener("#set20", "{\"temperature\":20}", 20, "#set20res");
-    addClickListener("#set20d", "{\"down\":1}", 20, "#set20res");
-    addClickListener("#set20u", "{\"up\":1}", 20, "#set20res");
-
-    addClickListener("#set30", "{\"temperature\":30}", 30, "#set30res");
-    addClickListener("#set30d", "{\"down\":1}", 30, "#set30res");
-    addClickListener("#set30u", "{\"up\":1}", 30, "#set30res");
-
-    $("#calc", root).addEventListener('click', function () {
-        const result = $("#calcres", root);
+    $('#calc', root).addEventListener('click', function () {
+        const result = $('#calcres', root);
         result.textContent = '';
 
         // each step must have been done: its thermistor resistance is read back from the device
@@ -352,39 +358,22 @@
             .filter(temperature => !(resistances[temperature] > 0))
             .map(temperature => temperature + '°');
         if (missing.length) {
-            showError(result, 'set Thermistor to ' + missing.join(', ') + ' first');
+            showError(result, 'set ' + missing.join(', ') + ' first');
             return;
         }
 
-        var coeffs = getSteinhartHart(resistances[10], 10.0, resistances[20], 20.0, resistances[30], 30.0);
+        const coeffs = getSteinhartHart(resistances[10], 10.0, resistances[20], 20.0, resistances[30], 30.0);
         // e.g. two identical resistances divide by zero: keep the current coefficients
         if (!coeffs.every(Number.isFinite)) {
             showError(result, 'resistances must all be different, adjust the steps again');
             return;
         }
-        $("#sha", root).value = Math.round(coeffs[0] * 10000000000000000) / 10000000000000000;
-        $("#shb", root).value = Math.round(coeffs[1] * 10000000000000000) / 10000000000000000;
-        $("#shc", root).value = Math.round(coeffs[2] * 10000000000000000) / 10000000000000000;
-    })
-
-    // sections shown by each select: { select id: { section id: values for which it is shown } }
-    const sectionsBySelect = {
-        haproto: { hae: ['1', '2'], hahe: ['1'], hame: ['2'] },           // HA protocol: HTTP, MQTT
-        hahtype: { hah0: ['0'], hah1: ['1'], 'hah0-1': ['0', '1'], hah2: ['2'] }, // HA HTTP type: Jeedom, Fibaro, Home Assistant
-        cbproto: { cbe: ['1', '2'], cbhe: ['1'], cbme: ['2'] },           // CBox protocol: HTTP, MQTT
-    };
-    for (const [selectId, sections] of Object.entries(sectionsBySelect)) {
-        $('#' + selectId, root).addEventListener('change', function () {
-            for (const [sectionId, values] of Object.entries(sections))
-                $('#' + sectionId, root).style.display = (values.includes(this.value) ? '' : 'none');
-            // MQTT server settings are needed when HA or CBox uses MQTT
-            $("#mqtte", root).style.display =
-                ($("#haproto", root).value == '2' || $("#cbproto", root).value == '2' ? '' : 'none');
+        // new coefficients: like a user change, they enable the save bar
+        ['#sha', '#shb', '#shc'].forEach((selector, i) => {
+            $(selector, root).value = Math.round(coeffs[i] * 10000000000000000) / 10000000000000000;
+            triggerEvent($(selector, root), 'input');
         });
-    }
-
-    $("#hamtempisjson", root).addEventListener('change', function () {
-        $("#hamtempkeydiv", root).style.display = this.checked ? '' : 'none';
+        toast('New coefficients calculated: save to apply them');
     });
 
     configForm(root, id);
