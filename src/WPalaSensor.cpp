@@ -764,6 +764,7 @@ void WPalaSensor::fillStatusJSON(JsonVariant json)
     char buf[10];
     json[F("cboxlasttemp")] = dtostrf(_stoveTemperature, 0, 2, buf);
     json[F("cboxlasttempage")] = ((millis() - _stoveTemperatureMillis) / 1000);
+    json[F("stovedelta")] = dtostrf(_stoveDelta, 0, 2, buf);
   }
 
   // if MQTT used add MQTT connection count and last disconnection reason
