@@ -90,6 +90,13 @@ void WPalaSensor::setDac(int resistance, bool EEPROM /* = false*/)
 //-----------------------------------------------------------------------
 void WPalaSensor::setDacValue(int value, bool EEPROM /* = false*/)
 {
+  // without DAC, MCP4725 library calls would wait forever for the EEPROM ready bit
+  // so retry to initialize it if it was missing
+  if (!_dacConnected)
+    _dacConnected = _dac.begin();
+  if (!_dacConnected)
+    return;
+
   value = constrain(value, 1, MCP4725_MAXVALUE);
 
   // if EEPROM is true
@@ -775,8 +782,8 @@ void WPalaSensor::fillStatusJSON(JsonVariant json)
 // code to execute during initialization and reinitialization of the app
 bool WPalaSensor::appInit(bool reInit /* = false */)
 {
-  // Init DAC
-  _dac.begin();
+  // Init DAC (false if not connected, retried at each DAC write)
+  _dacConnected = _dac.begin();
   // configure DAC EEPROM for next boot (will be set only if EEPROM value is not the same)
   setDac(20.0F, true);
 
