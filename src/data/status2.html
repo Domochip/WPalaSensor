@@ -1,44 +1,58 @@
-<div class="card">
-    <div class="card-h">
-        <h2>Sensor<span id="l" class="ld">Loading...</span></h2>
-        <span class="pill" id="liveState"><span class="dot"></span><span>Waiting</span></span>
+<!-- two columns (one on phones): inputs on the left, output to the stove on the right.
+     Each column is one .half block of the overview grid, stacking its own cards. -->
+<div class="half stack">
+    <div class="card">
+        <div class="card-h">
+            <h2>Home Automation sensor</h2>
+            <span class="pill" id="haState" data-show="hamqttstatus" style="margin-left:auto"><span class="dot"></span><span data-k="hamqttstatus"></span></span>
+        </div>
+        <div class="card-b">
+            <dl class="kv">
+                <div><dt>Protocol</dt><dd id="haproto">-</dd></div>
+                <div data-show="halasttemp"><dt>Last temperature</dt><dd><span data-k="halasttemp"></span> °C <span class="help">(<span data-k="halasttempage"></span>)</span></dd></div>
+                <div data-show="hahttplastrespcode"><dt>Last HTTP response</dt><dd class="mono" data-k="hahttplastrespcode"></dd></div>
+            </dl>
+        </div>
     </div>
-    <div class="card-b">
-        <dl class="kv">
-            <div><dt>Temperature sent to the stove</dt><dd><b data-k="pushedtemp"></b> °C <span class="help">(<span data-k="pushedtempage"></span>)</span></dd></div>
-            <div><dt>Source</dt><dd><span class="pill" id="source"></span></dd></div>
-            <div><dt>Built-in sensor</dt><dd><span data-k="onewiretemp"></span> °C</dd></div>
-            <div data-show="dac"><dt>DAC value</dt><dd class="mono" data-k="dac"></dd></div>
-        </dl>
+
+    <div class="card">
+        <div class="card-h">
+            <h2>Stove feedback</h2>
+            <span class="pill" id="cboxState" data-show="cboxmqttstatus" style="margin-left:auto"><span class="dot"></span><span data-k="cboxmqttstatus"></span></span>
+        </div>
+        <div class="card-b">
+            <dl class="kv">
+                <div><dt>Protocol</dt><dd id="cbproto">-</dd></div>
+                <div data-show="cboxlasttemp"><dt>Temperature measured by the stove</dt><dd><span data-k="cboxlasttemp"></span> °C <span class="help">(<span data-k="cboxlasttempage"></span>)</span></dd></div>
+                <div data-show="cboxhttplastrespcode"><dt>Last HTTP response</dt><dd class="mono" data-k="cboxhttplastrespcode"></dd></div>
+            </dl>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-h"><h2>Built-in sensor (DS18B20)</h2></div>
+        <div class="card-b">
+            <dl class="kv">
+                <div><dt>Temperature</dt><dd><span data-k="onewiretemp"></span> °C</dd></div>
+            </dl>
+        </div>
     </div>
 </div>
 
-<div class="card">
-    <div class="card-h">
-        <h2>Home Automation</h2>
-        <span class="pill" id="haState" data-show="hamqttstatus" style="margin-left:auto"><span class="dot"></span><span data-k="hamqttstatus"></span></span>
-    </div>
-    <div class="card-b">
-        <dl class="kv">
-            <div><dt>Protocol</dt><dd id="haproto">-</dd></div>
-            <div data-show="halasttemp"><dt>Last temperature</dt><dd><span data-k="halasttemp"></span> °C <span class="help">(<span data-k="halasttempage"></span>)</span></dd></div>
-            <div data-show="hahttplastrespcode"><dt>Last HTTP response</dt><dd class="mono" data-k="hahttplastrespcode"></dd></div>
-            <div data-show="mqttconnectcount"><dt>MQTT connections</dt><dd data-k="mqttconnectcount"></dd></div>
-        </dl>
-    </div>
-</div>
-
-<div class="card">
-    <div class="card-h">
-        <h2>WPalaControl / CBox</h2>
-        <span class="pill" id="cboxState" data-show="cboxmqttstatus" style="margin-left:auto"><span class="dot"></span><span data-k="cboxmqttstatus"></span></span>
-    </div>
-    <div class="card-b">
-        <dl class="kv">
-            <div><dt>Protocol</dt><dd id="cbproto">-</dd></div>
-            <div data-show="cboxlasttemp"><dt>Last stove temperature</dt><dd><span data-k="cboxlasttemp"></span> °C <span class="help">(<span data-k="cboxlasttempage"></span>)</span></dd></div>
-            <div data-show="cboxhttplastrespcode"><dt>Last HTTP response</dt><dd class="mono" data-k="cboxhttplastrespcode"></dd></div>
-        </dl>
+<div class="half stack">
+    <div class="card">
+        <div class="card-h">
+            <h2>Output to the stove<span id="l" class="ld">Loading...</span></h2>
+            <span class="pill" id="liveState" style="margin-left:auto"><span class="dot"></span><span>Waiting</span></span>
+        </div>
+        <div class="card-b">
+            <dl class="kv">
+                <div><dt>Source</dt><dd><span class="pill" id="source"></span></dd></div>
+                <div><dt>Temperature sent</dt><dd><b data-k="pushedtemp"></b> °C <span class="help">(<span data-k="pushedtempage"></span>)</span></dd></div>
+                <div data-show="stovedelta"><dt>Correction</dt><dd><span data-k="stovedelta"></span> °C</dd></div>
+                <div data-show="dac"><dt>DAC value</dt><dd class="mono" data-k="dac"></dd></div>
+            </dl>
+        </div>
     </div>
 </div>
 
@@ -50,9 +64,12 @@
     // ages are sent in seconds: shown as "12s ago", and kept increasing every second between status updates
     const ageOrigins = new Map(); // key -> time (ms) the value was taken
     const formatAge = seconds => seconds < 2 ? 'just now' : `${seconds}s ago`;
-    const ageFormats = {};
+    const statusFormats = {
+        // correction from the temperature measured by the stove, always signed: "+0.40", "-1.20"
+        stovedelta: value => (Number(value) > 0 ? '+' : '') + Number(value).toFixed(2),
+    };
     for (const key of ['pushedtempage', 'halasttempage', 'cboxlasttempage'])
-        ageFormats[key] = value => {
+        statusFormats[key] = value => {
             ageOrigins.set(key, Date.now() - Number(value) * 1000);
             return formatAge(Number(value));
         };
@@ -77,14 +94,14 @@
     }
 
     // status values (/gs2 or SSE event, both send the full status) are displayed with data-k / data-show
-    loadStatus(root, id, { formats: ageFormats, afterLoad: colorPills });
+    loadStatus(root, id, { formats: statusFormats, afterLoad: colorPills });
 
-    // protocol names come from the configuration (0:Disabled, 1:HTTP, 2:MQTT; CBox 1:ConnectionBox)
+    // protocol names come from the configuration (0:Disabled, 1:HTTP, 2:MQTT; CBox 1:WPalaControl/ConnectionBox)
     getJSON("/gc" + id,
         function (config) {
             config ??= {};
             $("#haproto", root).textContent = ["Disabled", "HTTP", "MQTT"][config.haproto] ?? config.haproto;
-            $("#cbproto", root).textContent = ["Disabled", "ConnectionBox", "MQTT"][config.cbproto] ?? config.cbproto;
+            $("#cbproto", root).textContent = ["Disabled", "WPalaControl/ConnectionBox", "MQTT"][config.cbproto] ?? config.cbproto;
         },
         function () {
             showError($("#haproto", root));
@@ -94,7 +111,7 @@
 
     // live updates while the page is shown (each refresh sends the full status)
     const stopEvents = connectEvents(id, status => {
-        fillStatus(root, status, ageFormats);
+        fillStatus(root, status, statusFormats);
         colorPills(status);
     }, $('#liveState', root));
 
