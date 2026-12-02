@@ -62,6 +62,7 @@
     //   id   : this part's id ('2'), used in API endpoints like '/gs' + id
 
     // ages are sent in seconds: shown as "12s ago", and kept increasing every second between status updates
+    // (not while live updates are paused)
     const ageOrigins = new Map(); // key -> time (ms) the value was taken
     const formatAge = seconds => seconds < 2 ? 'just now' : `${seconds}s ago`;
     const statusFormats = {
@@ -74,6 +75,7 @@
             return formatAge(Number(value));
         };
     const stopAges = every(1000, () => {
+        if (root.classList.contains('stale')) return; // live updates paused: ages frozen until the status is reloaded
         for (const [key, origin] of ageOrigins) {
             const el = $(`[data-k="${key}"]`, root);
             if (el) el.textContent = formatAge(Math.floor((Date.now() - origin) / 1000));
@@ -109,11 +111,12 @@
         }
     );
 
-    // live updates while the page is shown (each refresh sends the full status)
+    // live updates while the page is shown (each refresh sends the full status);
+    // after a reconnection (tab shown again, resumed), the status missed meanwhile is loaded again
     const stopEvents = connectEvents(id, status => {
         fillStatus(root, status, statusFormats);
         colorPills(status);
-    }, $('#liveState', root));
+    }, $('#liveState', root), () => loadStatus(root, id, { formats: statusFormats, afterLoad: colorPills }));
 
     // cleanup called by unloadPage() when leaving this page
     return function () {
