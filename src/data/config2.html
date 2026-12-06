@@ -83,7 +83,7 @@
                 <div class="help">Source of the room temperature sent to the stove.</div>
             </div>
 
-            <div class="reveal" id="hae"><div><fieldset class="inner fields" disabled>
+            <div class="reveal" id="hae" data-when="haproto=1,2"><div><fieldset class="inner fields" disabled>
                 <div class="field">
                     <label for="hatt">No response timeout</label>
                     <input type="number" id="hatt" name="hatt" min="0" max="3601" class="mono">
@@ -91,7 +91,7 @@
                 </div>
 
                 <!-- HTTP -->
-                <div class="reveal" id="hahe"><div><fieldset class="inner fields" disabled>
+                <div class="reveal" id="hahe" data-when="haproto=1"><div><fieldset class="inner fields" disabled>
                     <div class="row2">
                         <div class="field">
                             <label for="hahtype">Type</label>
@@ -112,7 +112,7 @@
                     </label>
 
                     <!-- Jeedom -->
-                    <div class="reveal" id="hah0"><div><fieldset class="inner fields" disabled>
+                    <div class="reveal" id="hah0" data-when="hahtype=0"><div><fieldset class="inner fields" disabled>
                         <div class="field">
                             <label for="hahjak">API key</label>
                             <div class="pw">
@@ -125,7 +125,7 @@
                     </fieldset></div></div>
 
                     <!-- Fibaro -->
-                    <div class="reveal" id="hah1"><div><fieldset class="inner fields" disabled>
+                    <div class="reveal" id="hah1" data-when="hahtype=1"><div><fieldset class="inner fields" disabled>
                         <div class="row2">
                             <div class="field">
                                 <label for="hahfuser">Username</label>
@@ -144,7 +144,7 @@
                     </fieldset></div></div>
 
                     <!-- Jeedom and Fibaro -->
-                    <div class="reveal" id="hah0-1"><div><fieldset class="inner fields" disabled>
+                    <div class="reveal" id="hah0-1" data-when="hahtype=0,1"><div><fieldset class="inner fields" disabled>
                         <div class="field">
                             <label for="hahtempid">Temperature id</label>
                             <input type="number" id="hahtempid" name="hahtempid" min="0" max="65535" class="mono">
@@ -153,7 +153,7 @@
                     </fieldset></div></div>
 
                     <!-- Home Assistant -->
-                    <div class="reveal" id="hah2"><div><fieldset class="inner fields" disabled>
+                    <div class="reveal" id="hah2" data-when="hahtype=2"><div><fieldset class="inner fields" disabled>
                         <div class="field">
                             <label for="hahhallat">Long-lived access token</label>
                             <div class="pw">
@@ -171,7 +171,7 @@
                 </fieldset></div></div>
 
                 <!-- MQTT -->
-                <div class="reveal" id="hame"><div><fieldset class="inner fields" disabled>
+                <div class="reveal" id="hame" data-when="haproto=2"><div><fieldset class="inner fields" disabled>
                     <div class="field">
                         <label for="hamtemptopic">Temperature topic</label>
                         <input type="text" id="hamtemptopic" name="hamtemptopic" required maxlength="64" class="mono">
@@ -181,7 +181,7 @@
                         <span class="txt"><b>JSON payload</b><span>The temperature is a value inside a JSON message</span></span>
                         <input type="checkbox" id="hamtempisjson" name="hamtempisjson">
                     </label>
-                    <div class="reveal" id="hamtempkeyReveal"><div><fieldset class="inner fields" disabled>
+                    <div class="reveal" id="hamtempkeyReveal" data-when="hamtempisjson"><div><fieldset class="inner fields" disabled>
                         <div class="field">
                             <label for="hamtempkey">Temperature key</label>
                             <input type="text" id="hamtempkey" name="hamtempkey" required maxlength="16" class="mono">
@@ -205,21 +205,21 @@
                 <div class="help">Source of the temperature measured by the stove, used to correct the temperature sent to it.</div>
             </div>
 
-            <div class="reveal" id="cbe"><div><fieldset class="inner fields" disabled>
+            <div class="reveal" id="cbe" data-when="cbproto=1,2"><div><fieldset class="inner fields" disabled>
                 <div class="field">
                     <label for="cbtt">No response timeout</label>
                     <input type="number" id="cbtt" name="cbtt" min="0" max="3601" class="mono">
                     <div class="help">In seconds. Without a stove temperature for this time, the correction is disabled until a new value is received.</div>
                 </div>
 
-                <div class="reveal" id="cbhe"><div><fieldset class="inner fields" disabled>
+                <div class="reveal" id="cbhe" data-when="cbproto=1"><div><fieldset class="inner fields" disabled>
                     <div class="field">
                         <label for="cbhip">WPalaControl/ConnectionBox IP</label>
                         <input type="text" id="cbhip" name="cbhip" required pattern="((^|\.)((25[0-5])|(2[0-4]\d)|(1\d\d)|([1-9]?\d))){4}$" class="mono">
                     </div>
                 </fieldset></div></div>
 
-                <div class="reveal" id="cbme"><div><fieldset class="inner fields" disabled>
+                <div class="reveal" id="cbme" data-when="cbproto=2"><div><fieldset class="inner fields" disabled>
                     <div class="field">
                         <label for="cbmt1topic">Stove T1 topic</label>
                         <input type="text" id="cbmt1topic" name="cbmt1topic" required maxlength="32" class="mono">
@@ -234,8 +234,8 @@
     <div class="card">
         <div class="card-h"><h2>MQTT</h2></div>
         <div class="card-b">
-            <div class="help" id="mqttUnused">Used when the Home Automation sensor or the Stove feedback uses MQTT.</div>
-            <div class="reveal" id="mqttReveal"><div><fieldset class="fields" id="mqtte" disabled>
+            <div class="help" id="mqttUnused" data-unless="haproto=2 cbproto=2">Used when the Home Automation sensor or the Stove feedback uses MQTT.</div>
+            <div class="reveal" id="mqttReveal" data-when="haproto=2 cbproto=2"><div><fieldset class="fields" id="mqtte" disabled>
                 <div class="row2">
                     <div class="field">
                         <label for="hamhost">Broker</label>
@@ -279,35 +279,6 @@
     // Runs as this part's init function (see registerPart in index_template.html):
     //   root : this part's <div data-part> element, query it with $('#x', root)
     //   id   : this part's id ('2'), used in API endpoints like '/gc' + id
-
-    // opens or closes a .reveal section; its fieldset is disabled when closed (fields not sent nor validated)
-    function setSection(sectionId, open) {
-        const section = $('#' + sectionId, root);
-        section.classList.toggle('open', open);
-        const fieldset = section.querySelector('fieldset');
-        if (fieldset) fieldset.disabled = !open;
-    }
-
-    // sections shown by each select: { select id: { section id: values for which it is shown } }
-    const sectionsBySelect = {
-        haproto: { hae: ['1', '2'], hahe: ['1'], hame: ['2'] },                   // HA protocol: HTTP, MQTT
-        hahtype: { hah0: ['0'], hah1: ['1'], 'hah0-1': ['0', '1'], hah2: ['2'] }, // HA HTTP type: Jeedom, Fibaro, Home Assistant
-        cbproto: { cbe: ['1', '2'], cbhe: ['1'], cbme: ['2'] },                   // CBox protocol: WPalaControl/ConnectionBox, MQTT
-    };
-    for (const [selectId, sections] of Object.entries(sectionsBySelect)) {
-        $('#' + selectId, root).addEventListener('change', function () {
-            for (const [sectionId, values] of Object.entries(sections))
-                setSection(sectionId, values.includes(this.value));
-            // MQTT server settings are needed when the Home Automation sensor or the Stove feedback uses MQTT
-            const mqtt = $('#haproto', root).value === '2' || $('#cbproto', root).value === '2';
-            setSection('mqttReveal', mqtt);
-            $('#mqttUnused', root).hidden = mqtt;
-        });
-    }
-
-    $('#hamtempisjson', root).addEventListener('change', function () {
-        setSection('hamtempkeyReveal', this.checked);
-    });
 
     // -- Calibration --------------------------------------------------------------
 

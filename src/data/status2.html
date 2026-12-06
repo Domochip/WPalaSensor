@@ -3,7 +3,6 @@
        Wire colors: input used (--in), output to the stove (--out), stove feedback (--fb) */
     :root { --in: #257de0; --out: #f47230; --fb: #00b894; --heat: #f26b2a; --heat-soft: #fdebe1; }
     :root[data-theme=dark] { --in: #338ced; --out: #e76624; --fb: #00a888; --heat: #ff8a4c; --heat-soft: #3a2216; }
-    @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --in: #338ced; --out: #e76624; --fb: #00a888; --heat: #ff8a4c; --heat-soft: #3a2216; } }
 
     .flow { position: relative; display: grid; grid-template-columns: 1.15fr .7fr 1.1fr 1fr; grid-template-rows: auto auto 46px; column-gap: 56px; row-gap: 14px; align-items: center; padding-top: 6px; }
     .flow > svg.wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
@@ -130,20 +129,9 @@
     $('#appTitle').firstChild.textContent = 'Sensor ';
 
     // ages are sent in seconds: shown as "12s ago", and kept increasing every second between status updates
-    // (not while live updates are paused)
-    const ageOrigins = new Map(); // key -> time (ms) the value was taken
-    const formatAge = seconds => seconds < 2 ? 'just now' : seconds < 3600 ? `${seconds}s ago` : `${Math.floor(seconds / 3600)}h ${String(Math.floor(seconds / 60) % 60).padStart(2, '0')}m ago`;
-    const statusFormats = {};
-    for (const key of ['pushedtempage', 'halasttempage', 'cboxlasttempage'])
-        statusFormats[key] = value => {
-            ageOrigins.set(key, Date.now() - Number(value) * 1000);
-            return formatAge(Number(value));
-        };
-    const stopAges = every(1000, () => {
-        if (root.classList.contains('stale')) return; // live updates paused: ages frozen until the status is reloaded
-        for (const [key, origin] of ageOrigins)
-            root.querySelectorAll(`[data-k="${key}"]`).forEach(el => el.textContent = formatAge(Math.floor((Date.now() - origin) / 1000)));
-    });
+    // (not while live updates are paused), see liveAges
+    const ages = liveAges(root, ['pushedtempage', 'halasttempage', 'cboxlasttempage']);
+    const statusFormats = { ...ages.formats };
 
     // configuration: protocols (Home Automation 0:Disabled, 1:HTTP, 2:MQTT; stove feedback 0:Disabled, 1:WPalaControl/ConnectionBox, 2:MQTT)
     let config = null;
@@ -257,7 +245,7 @@
     // cleanup called by unloadPage() when leaving this page
     return function () {
         stopEvents();
-        stopAges();
+        ages.stop();
         resizeObserver.disconnect();
     };
 </script>
