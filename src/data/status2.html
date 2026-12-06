@@ -50,6 +50,12 @@
         .node + .node::before { content: "↓"; position: absolute; top: -24px; left: 50%; transform: translateX(-50%); color: var(--faint); font-size: 16px; }
         #nOW::before { content: "or"; font-size: 12px; }
     }
+    /* the correction rule, under the diagram (a text, not a tooltip: also for keyboard and touch) */
+    .flow-note { margin: 12px 0 0; font-size: 12.5px; color: var(--muted); }
+    .flow-note b { color: var(--text); font-weight: 600; }
+    #mqttState { margin-left: auto; }
+    /* reduced motion: the feedback wires stand still */
+    @media (prefers-reduced-motion: reduce) { .wires path { animation: none; } }
 </style>
 
 <div class="card">
@@ -60,27 +66,27 @@
     </div>
     <div class="card-b">
         <div class="flow" id="flow">
-            <svg class="wires" id="wires"></svg>
+            <svg class="wires" id="wires" aria-hidden="true"></svg>
 
             <div class="node" id="nHA">
-                <div class="h"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home Automation<span class="pill" id="haPill" hidden></span></div>
+                <div class="h"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home Automation<span class="pill" id="haPill" hidden></span></div>
                 <div class="v"><span id="haTemp">-</span><small>°C</small></div>
                 <div class="m"><span id="haProto">-</span><span id="haConn"></span><span data-show="halasttempage"> · <span data-k="halasttempage"></span></span></div>
             </div>
             <div class="node" id="nOW">
-                <div class="h"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 6v6"/><circle cx="12" cy="16" r="2"/></svg>Built-in sensor<span class="pill" id="owPill"></span></div>
+                <div class="h"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 6v6"/><circle cx="12" cy="16" r="2"/></svg>Built-in sensor<span class="pill" id="owPill"></span></div>
                 <div class="v"><span id="owTemp">-</span><small>°C</small></div>
                 <div class="m">DS18B20 on the module</div>
             </div>
 
-            <div class="node" id="nCorr" title="Adjusted at each refresh by (temperature sent - temperature read by the stove) / 2.5, limited to ±5 °C">
+            <div class="node" id="nCorr">
                 <div class="h">Correction</div>
                 <div class="v" id="corr">-</div>
                 <div class="m" id="corrInfo"></div>
             </div>
 
             <div class="node" id="nOut">
-                <div class="h"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Sent to the stove</div>
+                <div class="h"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Sent to the stove</div>
                 <div class="v"><span id="pushed">-</span><small>°C</small></div>
                 <div class="m" data-k="pushedtempage"></div>
                 <dl class="res">
@@ -90,7 +96,7 @@
             </div>
 
             <div class="node" id="nStove">
-                <div class="stoveic"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2s5 4.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3 1-6 1-8.5z"/></svg></div>
+                <div class="stoveic"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2s5 4.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3 1-6 1-8.5z"/></svg></div>
                 <div class="h" id="stoveTitle">Stove reads</div>
                 <div class="v" id="stoveV"><span id="stoveTemp">-</span><small>°C</small></div>
                 <div class="m"><span id="cbProto">-</span><span id="cbConn"></span><span data-show="cboxlasttempage"> · <span data-k="cboxlasttempage"></span></span></div>
@@ -98,13 +104,14 @@
 
             <div class="fb-label" id="fbLabel">stove feedback: what the stove really reads</div>
         </div>
+        <p class="flow-note"><b>Correction</b>: adjusted at each refresh by (temperature sent − temperature read by the stove) / 2.5, limited to ±5 °C.</p>
     </div>
 </div>
 
 <div class="card" data-show="mqttconnectcount">
     <div class="card-h">
         <h2>MQTT</h2>
-        <span class="pill" id="mqttState" style="margin-left:auto"><span class="dot"></span><span id="mqttStateTxt"></span></span>
+        <span class="pill" id="mqttState"><span class="dot"></span><span id="mqttStateTxt"></span></span>
     </div>
     <div class="card-b">
         <dl class="kv">
