@@ -1,58 +1,119 @@
-<!-- two columns (one on phones): inputs on the left, output to the stove on the right.
-     Each column is one .half block of the overview grid, stacking its own cards. -->
-<div class="half stack">
-    <div class="card">
-        <div class="card-h">
-            <h2>Home Automation sensor</h2>
-            <span class="pill" id="haState" data-show="hamqttstatus" style="margin-left:auto"><span class="dot"></span><span data-k="hamqttstatus"></span></span>
-        </div>
-        <div class="card-b">
-            <dl class="kv">
-                <div><dt>Protocol</dt><dd id="haproto">-</dd></div>
-                <div data-show="halasttemp"><dt>Last temperature</dt><dd><span data-k="halasttemp"></span> °C <span class="help">(<span data-k="halasttempage"></span>)</span></dd></div>
-                <div data-show="hahttplastrespcode"><dt>Last HTTP response</dt><dd class="mono" data-k="hahttplastrespcode"></dd></div>
-            </dl>
-        </div>
-    </div>
+<style>
+    /* signal path: inputs -> correction -> output -> stove, with the feedback loop back to the correction.
+       Wire colors: input used (--in), output to the stove (--out), stove feedback (--fb) */
+    :root { --in: #257de0; --out: #f47230; --fb: #00b894; --heat: #f26b2a; --heat-soft: #fdebe1; }
+    :root[data-theme=dark] { --in: #338ced; --out: #e76624; --fb: #00a888; --heat: #ff8a4c; --heat-soft: #3a2216; }
 
-    <div class="card">
-        <div class="card-h">
-            <h2>Stove feedback</h2>
-            <span class="pill" id="cboxState" data-show="cboxmqttstatus" style="margin-left:auto"><span class="dot"></span><span data-k="cboxmqttstatus"></span></span>
-        </div>
-        <div class="card-b">
-            <dl class="kv">
-                <div><dt>Protocol</dt><dd id="cbproto">-</dd></div>
-                <div data-show="cboxlasttemp"><dt>Temperature measured by the stove</dt><dd><span data-k="cboxlasttemp"></span> °C <span class="help">(<span data-k="cboxlasttempage"></span>)</span></dd></div>
-                <div data-show="cboxhttplastrespcode"><dt>Last HTTP response</dt><dd class="mono" data-k="cboxhttplastrespcode"></dd></div>
-            </dl>
-        </div>
-    </div>
+    .flow { position: relative; display: grid; grid-template-columns: 1.15fr .7fr 1.1fr 1fr; grid-template-rows: auto auto 46px; column-gap: 56px; row-gap: 14px; align-items: center; padding-top: 6px; }
+    .flow > svg.wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+    .node { position: relative; z-index: 1; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-width: 0; transition: opacity .3s, border-color .3s; }
+    .node .h { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); font-weight: 550; }
+    .node .h svg { flex: none; }
+    .node .h .pill { margin-left: auto; }
+    .node .v { font-size: 26px; font-weight: 650; letter-spacing: -.4px; margin-top: 2px; }
+    .node .v small { font-size: 14px; color: var(--muted); font-weight: 500; margin-left: 2px; }
+    .node .m { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+    .node.used { border-color: var(--in); box-shadow: 0 0 0 3px color-mix(in srgb, var(--in) 14%, transparent); }
+    .node.idle { opacity: .55; }
+    .node.idle .v { color: var(--muted); }
+    #nHA { grid-column: 1; grid-row: 1; }
+    #nOW { grid-column: 1; grid-row: 2; }
+    #nCorr { grid-column: 2; grid-row: 1 / span 2; justify-self: center; text-align: center; border-radius: 50%; width: 128px; height: 128px; display: grid; place-content: center; padding: 0; }
+    #nCorr .h { justify-content: center; }
+    #nCorr .v { font-size: 22px; }
+    #nOut { grid-column: 3; grid-row: 1 / span 2; border-color: var(--out); box-shadow: 0 0 0 3px color-mix(in srgb, var(--out) 14%, transparent); }
+    #nOut .v { font-size: 40px; }
+    #nStove { grid-column: 4; grid-row: 1 / span 2; }
+    .stoveic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--heat-soft); color: var(--heat); margin-bottom: 6px; }
+    .fb-label { grid-column: 2 / span 3; grid-row: 3; justify-self: center; align-self: end; position: relative; z-index: 1; font-size: 12px; color: var(--muted); background: var(--surface); padding: 0 8px; margin-bottom: 4px; }
+    .res { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 10px 0 0; font-size: 12.5px; }
+    .res dt { color: var(--muted); }
+    .res dd { margin: 0; font-family: var(--mono); text-align: right; }
+    .wires path { fill: none; stroke-width: 2.5; stroke-linecap: round; }
+    .wires .on { stroke: var(--in); }
+    .wires .out { stroke: var(--out); }
+    .wires .off { stroke: var(--line); stroke-dasharray: 5 6; }
+    .wires .fb { stroke: var(--fb); stroke-dasharray: 8 8; animation: dash 1.2s linear infinite; }
+    .wires .flowing { stroke-dasharray: 8 8; animation: dash .9s linear infinite; }
+    /* moves by one dash period (8 + 8) so the loop is seamless */
+    @keyframes dash { to { stroke-dashoffset: -16; } }
+    /* live updates paused: values dimmed, wires still */
+    [data-part].stale .node .v { opacity: .45; }
+    [data-part].stale .wires path { animation: none; }
 
-    <div class="card">
-        <div class="card-h"><h2>Built-in sensor (DS18B20)</h2></div>
-        <div class="card-b">
-            <dl class="kv">
-                <div><dt>Temperature</dt><dd><span data-k="onewiretemp"></span> °C</dd></div>
-            </dl>
+    @media (max-width: 760px) {
+        .flow { grid-template-columns: 1fr; grid-template-rows: none; row-gap: 26px; }
+        .flow > svg.wires, .fb-label { display: none; }
+        #nHA, #nOW, #nCorr, #nOut, #nStove { grid-column: 1; grid-row: auto; }
+        #nCorr { width: 100%; height: auto; border-radius: 12px; padding: 12px; }
+        .node + .node::before { content: "↓"; position: absolute; top: -24px; left: 50%; transform: translateX(-50%); color: var(--faint); font-size: 16px; }
+        #nOW::before { content: "or"; font-size: 12px; }
+    }
+    /* the correction rule, under the diagram (a text, not a tooltip: also for keyboard and touch) */
+    .flow-note { margin: 12px 0 0; font-size: 12.5px; color: var(--muted); }
+    .flow-note b { color: var(--text); font-weight: 600; }
+</style>
+
+<div class="card">
+    <div class="card-h">
+        <h2>Signal path<span id="l" class="ld">Loading...</span></h2>
+        <span class="pill" id="liveState"><span class="dot"></span><span>Waiting</span></span>
+        <span class="sub" id="period"></span>
+    </div>
+    <div class="card-b">
+        <div class="flow" id="flow">
+            <svg class="wires" id="wires" aria-hidden="true"></svg>
+
+            <div class="node" id="nHA">
+                <div class="h"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home Automation<span class="pill" id="haPill" hidden></span></div>
+                <div class="v"><span id="haTemp">-</span><small>°C</small></div>
+                <div class="m"><span id="haProto">-</span><span id="haConn"></span><span data-show="halasttempage"> · <span data-k="halasttempage"></span></span></div>
+            </div>
+            <div class="node" id="nOW">
+                <div class="h"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 6v6"/><circle cx="12" cy="16" r="2"/></svg>Built-in sensor<span class="pill" id="owPill"></span></div>
+                <div class="v"><span id="owTemp">-</span><small>°C</small></div>
+                <div class="m">DS18B20 on the module</div>
+            </div>
+
+            <div class="node" id="nCorr">
+                <div class="h">Correction</div>
+                <div class="v" id="corr">-</div>
+                <div class="m" id="corrInfo"></div>
+            </div>
+
+            <div class="node" id="nOut">
+                <div class="h"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Sent to the stove</div>
+                <div class="v"><span id="pushed">-</span><small>°C</small></div>
+                <div class="m" data-k="pushedtempage"></div>
+                <dl class="res">
+                    <dt>Emulated thermistor</dt><dd id="res">-</dd>
+                    <dt>DAC value</dt><dd data-k="dac">-</dd>
+                </dl>
+            </div>
+
+            <div class="node" id="nStove">
+                <div class="stoveic"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2s5 4.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3 1-6 1-8.5z"/></svg></div>
+                <div class="h" id="stoveTitle">Stove reads</div>
+                <div class="v" id="stoveV"><span id="stoveTemp">-</span><small>°C</small></div>
+                <div class="m"><span id="cbProto">-</span><span id="cbConn"></span><span data-show="cboxlasttempage"> · <span data-k="cboxlasttempage"></span></span></div>
+            </div>
+
+            <div class="fb-label" id="fbLabel">stove feedback: what the stove really reads</div>
         </div>
+        <p class="flow-note"><b>Correction</b>: adjusted at each refresh by (temperature sent − temperature read by the stove) / 2.5, limited to ±5 °C.</p>
     </div>
 </div>
 
-<div class="half stack">
-    <div class="card">
-        <div class="card-h">
-            <h2>Output to the stove<span id="l" class="ld">Loading...</span></h2>
-            <span class="pill" id="liveState"><span class="dot"></span><span>Waiting</span></span>
-        </div>
-        <div class="card-b">
-            <dl class="kv">
-                <div><dt>Source</dt><dd><span class="pill" id="source"></span></dd></div>
-                <div><dt>Temperature sent</dt><dd><b data-k="pushedtemp"></b> °C <span class="help">(<span data-k="pushedtempage"></span>)</span></dd></div>
-                <div data-show="stovedelta"><dt>Correction</dt><dd><span data-k="stovedelta"></span> °C</dd></div>
-                <div data-show="dac"><dt>DAC value</dt><dd class="mono" data-k="dac"></dd></div>
-            </dl>
-        </div>
+<div class="card" data-show="mqttconnectcount">
+    <div class="card-h">
+        <h2>MQTT</h2>
+        <span class="pill end" id="mqttState"><span class="dot"></span><span id="mqttStateTxt"></span></span>
+    </div>
+    <div class="card-b">
+        <dl class="kv">
+            <div><dt>Used by</dt><dd id="mqttUse">-</dd></div>
+            <div><dt>Connections</dt><dd data-k="mqttconnectcount"></dd></div>
+        </dl>
     </div>
 </div>
 
@@ -61,66 +122,127 @@
     //   root : this part's <div data-part> element, query it with $('#x', root)
     //   id   : this part's id ('2'), used in API endpoints like '/gs' + id
 
-    // ages are sent in seconds: shown as "12s ago", and kept increasing every second between status updates
-    // (not while live updates are paused)
-    const ageOrigins = new Map(); // key -> time (ms) the value was taken
-    const formatAge = seconds => seconds < 2 ? 'just now' : `${seconds}s ago`;
-    const statusFormats = {
-        // correction from the temperature measured by the stove, always signed: "+0.40", "-1.20"
-        stovedelta: value => (Number(value) > 0 ? '+' : '') + Number(value).toFixed(2),
-    };
-    for (const key of ['pushedtempage', 'halasttempage', 'cboxlasttempage'])
-        statusFormats[key] = value => {
-            ageOrigins.set(key, Date.now() - Number(value) * 1000);
-            return formatAge(Number(value));
-        };
-    const stopAges = every(1000, () => {
-        if (root.classList.contains('stale')) return; // live updates paused: ages frozen until the status is reloaded
-        for (const [key, origin] of ageOrigins) {
-            const el = $(`[data-k="${key}"]`, root);
-            if (el) el.textContent = formatAge(Math.floor((Date.now() - origin) / 1000));
-        }
-    });
+    // the application section of the Overview is the sensor
+    $('#appTitle').firstChild.textContent = 'Sensor ';
 
-    // source of the temperature sent to the stove, and connection pills: green when OK, orange otherwise
-    function colorPills(status) {
-        if ('onewiretempused' in status) {
-            const builtIn = status.onewiretempused === 'Yes';
-            $('#source', root).textContent = builtIn ? 'Built-in sensor' : 'Home Automation';
-            $('#source', root).className = 'pill ' + (builtIn ? 'warn' : 'ok');
-        }
-        if ('hamqttstatus' in status)
-            $('#haState', root).className = 'pill ' + (/^connected$/i.test(status.hamqttstatus) ? 'ok' : 'warn');
-        if ('cboxmqttstatus' in status)
-            $('#cboxState', root).className = 'pill ' + (/^connected$/i.test(status.cboxmqttstatus) ? 'ok' : 'warn');
+    // ages are sent in seconds: shown as "12s ago", and kept increasing every second between status updates
+    // (not while live updates are paused), see liveAges
+    const ages = liveAges(root, ['pushedtempage', 'halasttempage', 'cboxlasttempage']);
+    const statusFormats = { ...ages.formats };
+
+    // configuration: protocols (Home Automation 0:Disabled, 1:HTTP, 2:MQTT; stove feedback 0:Disabled, 1:WPalaControl/ConnectionBox, 2:MQTT)
+    let config = null;
+    let status = {}; // last full status
+    const temp = (v, digits = 1) => v === undefined ? '-' : Number(v).toFixed(digits);
+
+    // Shows the signal path from the status: which input is used, correction, output, stove feedback
+    function render() {
+        if (!config) return;
+        const s = status;
+        const haOn = config.haproto > 0, fbOn = config.cbproto > 0;
+        const haUsed = s.onewiretempused === 'No';
+
+        // Home Automation input
+        $('#nHA', root).className = 'node' + (haUsed ? ' used' : ' idle');
+        $('#haTemp', root).textContent = haOn ? temp(s.halasttemp) : '—';
+        $('#haPill', root).hidden = !haOn;
+        setPillState($('#haPill', root), haUsed ? 'ok' : 'warn');
+        $('#haPill', root).textContent = haUsed ? 'used' : 'timed out';
+        $('#haProto', root).textContent = haOn ? ['', 'HTTP', 'MQTT'][config.haproto] : 'Not configured (Settings)';
+        $('#haConn', root).textContent = config.haproto === 1 && s.hahttplastrespcode !== undefined ? ` · response ${s.hahttplastrespcode}`
+            : config.haproto === 2 && s.hamqttstatus ? ` · ${s.hamqttstatus}` : '';
+
+        // built-in sensor: used when Home Automation is not configured or timed out
+        $('#nOW', root).className = 'node' + (haUsed ? ' idle' : ' used');
+        $('#owTemp', root).textContent = temp(s.onewiretemp);
+        setPillState($('#owPill', root), haUsed ? '' : haOn ? 'warn' : 'ok');
+        $('#owPill', root).textContent = haUsed ? 'fallback' : haOn ? 'fallback used' : 'used';
+
+        // correction from the stove feedback
+        const delta = Number(s.stovedelta);
+        $('#nCorr', root).className = 'node' + (fbOn ? '' : ' idle');
+        $('#corr', root).textContent = fbOn && s.stovedelta !== undefined ? (delta > 0 ? '+' : '') + delta.toFixed(2) : '+0.00';
+        $('#corrInfo', root).textContent = fbOn ? 'from feedback' : 'no feedback';
+
+        // output: temperature sent, emulated thermistor (same formula as /gdac)
+        $('#pushed', root).textContent = temp(s.pushedtemp, 2);
+        $('#res', root).textContent = s.dac > 0 ? ((10400 * 4096 / s.dac - 8200) / 1000).toFixed(1) + ' kΩ' : '-';
+
+        // stove feedback
+        $('#stoveTitle', root).textContent = fbOn ? 'Stove reads' : 'Stove';
+        $('#stoveV', root).hidden = !fbOn;
+        $('#stoveTemp', root).textContent = temp(s.cboxlasttemp);
+        $('#cbProto', root).textContent = fbOn ? 'via ' + ['', 'WPalaControl/ConnectionBox', 'MQTT'][config.cbproto] : 'Feedback not configured (Settings)';
+        $('#cbConn', root).textContent = config.cbproto === 1 && s.cboxhttplastrespcode !== undefined ? ` · response ${s.cboxhttplastrespcode}`
+            : config.cbproto === 2 && s.cboxmqttstatus ? ` · ${s.cboxmqttstatus}` : '';
+        $('#fbLabel', root).hidden = !fbOn;
+
+        // MQTT card: broker state, and what uses it
+        const mqttState = s.hamqttstatus || s.cboxmqttstatus || '';
+        $('#mqttStateTxt', root).textContent = mqttState;
+        connectionPill($('#mqttState', root), mqttState);
+        $('#mqttUse', root).textContent = [config.haproto === 2 && 'Home Automation sensor', config.cbproto === 2 && 'Stove feedback'].filter(Boolean).join(', ') || '-';
+
+        drawWires();
     }
 
-    // status values (/gs2 or SSE event, both send the full status) are displayed with data-k / data-show
-    loadStatus(root, id, { formats: statusFormats, afterLoad: colorPills });
+    // Wires between the nodes, computed from their boxes so they follow the layout (hidden on phones)
+    let wiresMarkup = '';
+    function drawWires() {
+        if (!config) return;
+        const flow = $('#flow', root).getBoundingClientRect();
+        if (!flow.width) return;
+        const box = sel => {
+            const r = $(sel, root).getBoundingClientRect();
+            return { l: r.left - flow.left, r: r.right - flow.left, t: r.top - flow.top, b: r.bottom - flow.top, cx: (r.left + r.right) / 2 - flow.left, cy: (r.top + r.bottom) / 2 - flow.top };
+        };
+        const ha = box('#nHA'), ow = box('#nOW'), c = box('#nCorr'), o = box('#nOut'), st = box('#nStove');
+        const curve = (x1, y1, x2, y2) => `M${x1} ${y1}C${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2} ${x2} ${y2}`;
+        const head = (x, y, color) => `<path style="fill:var(${color});stroke:none" d="M${x} ${y}l-9 -5v10z"/>`;
+        const haUsed = status.onewiretempused === 'No';
+        let p = `<path class="${haUsed ? 'on flowing' : 'off'}" d="${curve(ha.r, ha.cy, c.l - 4, c.cy - 14)}"/>`;
+        p += `<path class="${haUsed ? 'off' : 'on flowing'}" d="${curve(ow.r, ow.cy, c.l - 4, c.cy + 14)}"/>`;
+        p += `<path class="out flowing" d="M${c.r} ${c.cy}L${o.l - 6} ${c.cy}"/>` + head(o.l - 2, c.cy, '--out');
+        p += `<path class="out flowing" d="M${o.r} ${o.cy}L${st.l - 6} ${o.cy}"/>` + head(st.l - 2, o.cy, '--out');
+        if (config.cbproto > 0) {
+            const y = flow.height - 10;
+            p += `<path class="fb" d="M${st.cx} ${st.b} L${st.cx} ${y - 12} Q${st.cx} ${y} ${st.cx - 12} ${y} L${c.cx + 12} ${y} Q${c.cx} ${y} ${c.cx} ${y - 12} L${c.cx} ${c.b + 8}"/>`;
+            p += `<path style="fill:var(--fb);stroke:none" d="M${c.cx} ${c.b + 2}l-5 9h10z"/>`;
+        }
+        // rewritten only when something changed: a rewrite restarts the dash animations
+        if (p !== wiresMarkup) $('#wires', root).innerHTML = wiresMarkup = p;
+    }
+    const resizeObserver = new ResizeObserver(drawWires);
+    resizeObserver.observe($('#flow', root));
 
-    // protocol names come from the configuration (0:Disabled, 1:HTTP, 2:MQTT; CBox 1:WPalaControl/ConnectionBox)
-    getJSON("/gc" + id,
-        function (config) {
-            config ??= {};
-            $("#haproto", root).textContent = ["Disabled", "HTTP", "MQTT"][config.haproto] ?? config.haproto;
-            $("#cbproto", root).textContent = ["Disabled", "WPalaControl/ConnectionBox", "MQTT"][config.cbproto] ?? config.cbproto;
+    function showStatus(data) {
+        Object.assign(status, data);
+        fillStatus(root, data, statusFormats);
+        render();
+    }
+
+    // status values (/gs2 or SSE event, both send the full status)
+    const reload = () => loadStatus(root, id, { formats: statusFormats, afterLoad: data => { status = {}; showStatus(data); } });
+
+    getJSON('/gc' + id,
+        data => {
+            config = { haproto: Number(data?.haproto) || 0, cbproto: Number(data?.cbproto) || 0 };
+            if (data?.rp) $('#period', root).textContent = `refresh every ${data.rp} s`;
+            reload();
         },
-        function () {
-            showError($("#haproto", root));
-            showError($("#cbproto", root));
+        () => {
+            showError($('#l', root));
         }
     );
 
     // live updates while the page is shown (each refresh sends the full status);
     // after a reconnection (tab shown again, resumed), the status missed meanwhile is loaded again
-    const stopEvents = connectEvents(id, status => {
-        fillStatus(root, status, statusFormats);
-        colorPills(status);
-    }, $('#liveState', root), () => loadStatus(root, id, { formats: statusFormats, afterLoad: colorPills }));
+    const stopEvents = connectEvents(id, data => showStatus(data), $('#liveState', root), reload);
 
     // cleanup called by unloadPage() when leaving this page
     return function () {
         stopEvents();
-        stopAges();
+        ages.stop();
+        resizeObserver.disconnect();
     };
 </script>
