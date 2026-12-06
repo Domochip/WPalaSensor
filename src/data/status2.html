@@ -52,9 +52,6 @@
     /* the correction rule, under the diagram (a text, not a tooltip: also for keyboard and touch) */
     .flow-note { margin: 12px 0 0; font-size: 12.5px; color: var(--muted); }
     .flow-note b { color: var(--text); font-weight: 600; }
-    #mqttState { margin-left: auto; }
-    /* reduced motion: the feedback wires stand still */
-    @media (prefers-reduced-motion: reduce) { .wires path { animation: none; } }
 </style>
 
 <div class="card">
@@ -110,7 +107,7 @@
 <div class="card" data-show="mqttconnectcount">
     <div class="card-h">
         <h2>MQTT</h2>
-        <span class="pill" id="mqttState"><span class="dot"></span><span id="mqttStateTxt"></span></span>
+        <span class="pill end" id="mqttState"><span class="dot"></span><span id="mqttStateTxt"></span></span>
     </div>
     <div class="card-b">
         <dl class="kv">
@@ -149,7 +146,7 @@
         $('#nHA', root).className = 'node' + (haUsed ? ' used' : ' idle');
         $('#haTemp', root).textContent = haOn ? temp(s.halasttemp) : '—';
         $('#haPill', root).hidden = !haOn;
-        $('#haPill', root).className = 'pill ' + (haUsed ? 'ok' : 'warn');
+        setPillState($('#haPill', root), haUsed ? 'ok' : 'warn');
         $('#haPill', root).textContent = haUsed ? 'used' : 'timed out';
         $('#haProto', root).textContent = haOn ? ['', 'HTTP', 'MQTT'][config.haproto] : 'Not configured (Settings)';
         $('#haConn', root).textContent = config.haproto === 1 && s.hahttplastrespcode !== undefined ? ` · response ${s.hahttplastrespcode}`
@@ -158,7 +155,7 @@
         // built-in sensor: used when Home Automation is not configured or timed out
         $('#nOW', root).className = 'node' + (haUsed ? ' idle' : ' used');
         $('#owTemp', root).textContent = temp(s.onewiretemp);
-        $('#owPill', root).className = 'pill' + (haUsed ? '' : haOn ? ' warn' : ' ok');
+        setPillState($('#owPill', root), haUsed ? '' : haOn ? 'warn' : 'ok');
         $('#owPill', root).textContent = haUsed ? 'fallback' : haOn ? 'fallback used' : 'used';
 
         // correction from the stove feedback
@@ -183,7 +180,7 @@
         // MQTT card: broker state, and what uses it
         const mqttState = s.hamqttstatus || s.cboxmqttstatus || '';
         $('#mqttStateTxt', root).textContent = mqttState;
-        $('#mqttState', root).className = 'pill ' + (/^connected$/i.test(mqttState) ? 'ok' : 'warn');
+        connectionPill($('#mqttState', root), mqttState);
         $('#mqttUse', root).textContent = [config.haproto === 2 && 'Home Automation sensor', config.cbproto === 2 && 'Stove feedback'].filter(Boolean).join(', ') || '-';
 
         drawWires();
