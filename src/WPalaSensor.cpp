@@ -501,7 +501,7 @@ bool WPalaSensor::mqttPublishHassDiscovery()
 }
 
 //------------------------------------------
-// Publish WPalaSensor Home Assistant Discovery entities
+// Add WPalaSensor Home Assistant entities to the main device
 void WPalaSensor::mqttAddHassEntities(HassDevice &hassDevice)
 {
   JsonDocument json;
