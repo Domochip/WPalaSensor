@@ -148,7 +148,7 @@ private:
   void mqttConnectedCallback();
   void mqttMessageCallback(char *topic, uint8_t *payload, unsigned int length);
   bool mqttPublishHassDiscovery();
-  void mqttPublishHassEntities(HassDiscoveryCtx &ctx) override;
+  void mqttAddHassEntities(HassDevice &hassDevice) override;
 
   void setConfigDefaultValues();
   bool parseConfigJSON(JsonVariant json, bool fromWebPage = false);
