@@ -496,14 +496,13 @@ void WPalaSensor::mqttMessageCallback(char *topic, uint8_t *payload, unsigned in
 bool WPalaSensor::mqttPublishHassDiscovery()
 {
   // main device only (Core, WiFi and WPalaSensor entities)
-  String device;
   String uniqueIdPrefix;
-  return mqttPublishHassMainDevice(_mqttMan, _ha.mqtt.hassDiscoveryPrefix, uniqueIdPrefix, device);
+  return mqttPublishHassMainDevice(_mqttMan, _ha.mqtt.hassDiscoveryPrefix, uniqueIdPrefix);
 }
 
 //------------------------------------------
 // Publish WPalaSensor Home Assistant Discovery entities
-void WPalaSensor::mqttPublishHassEntities(HassDiscoveryCtx &ctx)
+void WPalaSensor::mqttAddHassEntities(HassDevice &hassDevice)
 {
   JsonDocument json;
 
@@ -524,7 +523,7 @@ void WPalaSensor::mqttPublishHassEntities(HassDiscoveryCtx &ctx)
                             "\"payload_on\":\"Yes\","
                             "\"payload_off\":\"No\""
                             "}"));
-    ctx.publishEntity(json, F("binary_sensor"), F("TempFallback"));
+    hassDevice.addEntity(json, F("binary_sensor"), F("TempFallback"));
   }
 }
 
