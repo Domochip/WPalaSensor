@@ -137,12 +137,12 @@
 				)
 			)
 		)
-		(property "LCSC" "C17673"
+		(property "LCSC Part #" "C17673"
 			(at 0 0 180)
 			(unlocked yes)
 			(layer "F.Fab")
 			(hide yes)
-			(uuid "eb0294d6-5939-4070-a6b5-1a9d30cf39f7")
+			(uuid "fd78d8bd-b5f5-4e21-a6b0-f71c9fc3b223")
 			(effects
 				(font
 					(size 1 1)
@@ -152,8 +152,14 @@
 		)
 		(property ki_fp_filters "R_*")
 		(path "/301a8648-b880-469e-9054-98395a5c5180")
-		(sheetname "Root")
+		(sheetname "/")
 		(sheetfile "WPalaSensor.kicad_sch")
+		(units
+			(unit
+				(name "A")
+				(pins "1" "2")
+			)
+		)
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -352,12 +358,12 @@
 				)
 			)
 		)
-		(property "LCSC" "C17673"
+		(property "LCSC Part #" "C17673"
 			(at 0 0 180)
 			(unlocked yes)
 			(layer "F.Fab")
 			(hide yes)
-			(uuid "e526db23-ef50-416c-a82d-1ec6893c4a06")
+			(uuid "caa9bfea-09f1-42b4-9a82-ab3df752ed55")
 			(effects
 				(font
 					(size 1 1)
@@ -367,8 +373,14 @@
 		)
 		(property ki_fp_filters "R_*")
 		(path "/c19b791b-80de-471e-a707-e5a41080bad6")
-		(sheetname "Root")
+		(sheetname "/")
 		(sheetfile "WPalaSensor.kicad_sch")
+		(units
+			(unit
+				(name "A")
+				(pins "1" "2")
+			)
+		)
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -567,12 +579,12 @@
 				)
 			)
 		)
-		(property "LCSC" "C49678"
+		(property "LCSC Part #" "C49678"
 			(at 0 0 270)
 			(unlocked yes)
 			(layer "F.Fab")
 			(hide yes)
-			(uuid "2ef5c398-4125-44ac-964f-f65dc025ab6a")
+			(uuid "29e6146d-5960-44c6-a36d-8681761753fb")
 			(effects
 				(font
 					(size 1 1)
@@ -582,8 +594,14 @@
 		)
 		(property ki_fp_filters "C_*")
 		(path "/ea6f30f2-bd7c-4875-aa80-999ba81e4d53")
-		(sheetname "Root")
+		(sheetname "/")
 		(sheetfile "WPalaSensor.kicad_sch")
+		(units
+			(unit
+				(name "A")
+				(pins "1" "2")
+			)
+		)
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -782,12 +800,12 @@
 				)
 			)
 		)
-		(property "LCSC" "C7171"
+		(property "LCSC Part #" "C7171"
 			(at 0 0 270)
 			(unlocked yes)
 			(layer "F.Fab")
 			(hide yes)
-			(uuid "53a0bdfa-aa0c-4383-8367-2e363cca1ba3")
+			(uuid "db9ed383-8a2f-4929-98a9-c554cf0392a9")
 			(effects
 				(font
 					(size 1 1)
@@ -795,12 +813,12 @@
 				)
 			)
 		)
-		(property "JlcRotOffset" "180"
+		(property "FT Rotation Offset" "180"
 			(at 0 0 270)
 			(unlocked yes)
 			(layer "F.Fab")
 			(hide yes)
-			(uuid "37a6d485-2a24-4408-b300-7e8073c01c6c")
+			(uuid "519dc24f-1479-486a-a810-daa227a56e5f")
 			(effects
 				(font
 					(size 1 1)
@@ -810,8 +828,14 @@
 		)
 		(property ki_fp_filters "CP_*")
 		(path "/a87972f4-c0de-4574-8040-f708f100b538")
-		(sheetname "Root")
+		(sheetname "/")
 		(sheetfile "WPalaSensor.kicad_sch")
+		(units
+			(unit
+				(name "A")
+				(pins "1" "2")
+			)
+		)
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -1030,12 +1054,12 @@
 				)
 			)
 		)
-		(property "LCSC" "C17673"
+		(property "LCSC Part #" "C17673"
 			(at 0 0 180)
 			(unlocked yes)
 			(layer "F.Fab")
 			(hide yes)
-			(uuid "01dc3b12-c9ea-442f-8d6c-351792ee6e48")
+			(uuid "7bc38d59-99d6-4587-b907-7cd3d8d8f141")
 			(effects
 				(font
 					(size 1 1)
@@ -1045,8 +1069,14 @@
 		)
 		(property ki_fp_filters "R_*")
 		(path "/e3d7f613-03cf-43c9-a501-2e6ae4e28ba1")
-		(sheetname "Root")
+		(sheetname "/")
 		(sheetfile "WPalaSensor.kicad_sch")
+		(units
+			(unit
+				(name "A")
+				(pins "1" "2")
+			)
+		)
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -1245,12 +1275,12 @@
 				)
 			)
 		)
-		(property "LCSC" "C49678"
+		(property "LCSC Part #" "C49678"
 			(at 0 0 0)
 			(unlocked yes)
 			(layer "F.Fab")
 			(hide yes)
-			(uuid "5f991aef-8988-46f2-bd94-cf6c94087994")
+			(uuid "4e70f422-749a-4540-89ea-da6eb74b11e5")
 			(effects
 				(font
 					(size 1 1)
@@ -1260,8 +1290,14 @@
 		)
 		(property ki_fp_filters "C_*")
 		(path "/337dbc04-fb70-4d01-8df8-ac0f955d6924")
-		(sheetname "Root")
+		(sheetname "/")
 		(sheetfile "WPalaSensor.kicad_sch")
+		(units
+			(unit
+				(name "A")
+				(pins "1" "2")
+			)
+		)
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -1460,12 +1496,12 @@
 				)
 			)
 		)
-		(property "LCSC" "C17520"
+		(property "LCSC Part #" "C17520"
 			(at 0 0 0)
 			(unlocked yes)
 			(layer "F.Fab")
 			(hide yes)
-			(uuid "c10c23a4-7d64-417f-b9b5-8588c15ef6b4")
+			(uuid "a5c2fc10-d015-4cfa-a56c-38144a9ea462")
 			(effects
 				(font
 					(size 1 1)
@@ -1475,8 +1511,14 @@
 		)
 		(property ki_fp_filters "R_*")
 		(path "/f17becee-3559-47ff-a2a2-03560d38d5c3")
-		(sheetname "Root")
+		(sheetname "/")
 		(sheetfile "WPalaSensor.kicad_sch")
+		(units
+			(unit
+				(name "A")
+				(pins "1" "2")
+			)
+		)
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -1677,9 +1719,15 @@
 		)
 		(property ki_fp_filters "TO*92*")
 		(path "/79d94d96-ca28-4537-8840-4f72efb35214")
-		(sheetname "Root")
+		(sheetname "/")
 		(sheetfile "WPalaSensor.kicad_sch")
-		(attr through_hole exclude_from_bom dnp)
+		(units
+			(unit
+				(name "A")
+				(pins "3" "1" "2")
+			)
+		)
+		(attr through_hole exclude_from_bom)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -1.33 -1.33)
@@ -1849,7 +1897,7 @@
 			(layers "*.Cu" "*.Mask")
 			(remove_unused_layers no)
 			(net "GND")
-			(pinfunction "GND")
+			(pinfunction "GND_1")
 			(pintype "power_in")
 			(uuid "714bf12e-208f-4568-8d78-904da9dbb6d2")
 		)
@@ -1860,7 +1908,7 @@
 			(layers "*.Cu" "*.Mask")
 			(remove_unused_layers no)
 			(net "Net-(J1-D4)")
-			(pinfunction "DQ")
+			(pinfunction "DQ_2")
 			(pintype "bidirectional")
 			(uuid "4ac8b449-1cc9-4cf8-b51d-a259d4958960")
 		)
@@ -1871,7 +1919,7 @@
 			(layers "*.Cu" "*.Mask")
 			(remove_unused_layers no)
 			(net "VCC")
-			(pinfunction "V_{DD}")
+			(pinfunction "V_{DD}_3")
 			(pintype "power_in")
 			(uuid "7d61ec70-55f9-4a68-b2b4-4a8d38716199")
 		)
@@ -1942,12 +1990,12 @@
 				)
 			)
 		)
-		(property "LCSC" "C144198"
+		(property "LCSC Part #" "C144198"
 			(at 0 0 180)
 			(unlocked yes)
 			(layer "F.Fab")
 			(hide yes)
-			(uuid "6b23c299-217e-428b-9296-7bdd087a79fb")
+			(uuid "8c767f7d-f34a-4523-8b08-0aebf801f434")
 			(effects
 				(font
 					(size 1 1)
@@ -1955,12 +2003,12 @@
 				)
 			)
 		)
-		(property "JlcRotOffset" "90"
+		(property "FT Rotation Offset" "90"
 			(at 0 0 180)
 			(unlocked yes)
 			(layer "F.Fab")
 			(hide yes)
-			(uuid "cbebec43-becd-45c3-adc9-833e3963bff4")
+			(uuid "e0323963-4e5d-4a4c-975c-b47b3e5d7188")
 			(effects
 				(font
 					(size 1 1)
@@ -1970,8 +2018,14 @@
 		)
 		(property ki_fp_filters "SOT?23*")
 		(path "/d6977f72-4382-4e94-910b-653436340244")
-		(sheetname "Root")
+		(sheetname "/")
 		(sheetfile "WPalaSensor.kicad_sch")
+		(units
+			(unit
+				(name "A")
+				(pins "5" "4" "6" "3" "2" "1")
+			)
+		)
 		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -2123,7 +2177,7 @@
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
 			(net "Net-(U2-VOUT)")
-			(pinfunction "VOUT")
+			(pinfunction "VOUT_1")
 			(pintype "output")
 			(uuid "2161252f-1211-479d-8f70-da69e1345a5f")
 		)
@@ -2133,7 +2187,7 @@
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
 			(net "GND")
-			(pinfunction "VSS")
+			(pinfunction "VSS_2")
 			(pintype "power_in")
 			(uuid "b89f7ce8-6a81-4fc8-bbac-f84edddbff09")
 		)
@@ -2143,7 +2197,7 @@
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
 			(net "VCC")
-			(pinfunction "VDD")
+			(pinfunction "VDD_3")
 			(pintype "power_in")
 			(uuid "88eed83b-c0a7-4ffe-bd5c-81ac475780de")
 		)
@@ -2153,7 +2207,7 @@
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
 			(net "Net-(J1-D2)")
-			(pinfunction "SDA")
+			(pinfunction "SDA_4")
 			(pintype "bidirectional")
 			(uuid "e3af7b63-e4c1-4938-a580-416c41d1ad7a")
 		)
@@ -2163,7 +2217,7 @@
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
 			(net "Net-(J1-D1)")
-			(pinfunction "SCL")
+			(pinfunction "SCL_5")
 			(pintype "input")
 			(uuid "e7330365-827f-44c4-9c43-809528f495c5")
 		)
@@ -2173,7 +2227,7 @@
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
 			(net "GND")
-			(pinfunction "A0")
+			(pinfunction "A0_6")
 			(pintype "input")
 			(uuid "cb8bacbf-963f-49e3-aa39-7b56c107008a")
 		)
@@ -2244,12 +2298,12 @@
 				)
 			)
 		)
-		(property "LCSC" "C474881"
+		(property "LCSC Part #" "C474881"
 			(at 0 0 0)
 			(unlocked yes)
 			(layer "F.Fab")
 			(hide yes)
-			(uuid "7332339c-170e-4ff8-a548-6840b151ce1f")
+			(uuid "85eeaea8-3955-428b-883e-1dbf37de9348")
 			(effects
 				(font
 					(size 1 1)
@@ -2257,12 +2311,12 @@
 				)
 			)
 		)
-		(property "JlcRotOffset" "180"
+		(property "FT Rotation Offset" "180"
 			(at 0 0 0)
 			(unlocked yes)
 			(layer "F.Fab")
 			(hide yes)
-			(uuid "e2dd5a9b-4347-43a1-83dd-465040039ca3")
+			(uuid "cc8d5a63-4bc3-490f-9756-5ddfceb6cf4d")
 			(effects
 				(font
 					(size 1 1)
@@ -2272,8 +2326,14 @@
 		)
 		(property ki_fp_filters "TerminalBlock*:*")
 		(path "/c3025ecb-7728-405c-a8aa-8700016d4ee9")
-		(sheetname "Root")
+		(sheetname "/")
 		(sheetfile "WPalaSensor.kicad_sch")
+		(units
+			(unit
+				(name "A")
+				(pins "1" "2")
+			)
+		)
 		(attr through_hole)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -2434,7 +2494,7 @@
 			(layers "*.Cu" "*.Mask")
 			(remove_unused_layers no)
 			(net "VCC")
-			(pinfunction "Pin_1")
+			(pinfunction "Pin_1_1")
 			(pintype "passive")
 			(uuid "27b68cb5-f91e-4578-81c2-a2df89aab74a")
 		)
@@ -2445,7 +2505,7 @@
 			(layers "*.Cu" "*.Mask")
 			(remove_unused_layers no)
 			(net "Net-(J3-Pin_2)")
-			(pinfunction "Pin_2")
+			(pinfunction "Pin_2_2")
 			(pintype "passive")
 			(uuid "66a45a9b-5e5b-4525-8d13-d3c9af4aa9f9")
 		)
@@ -2519,12 +2579,12 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" "C7509515"
-			(at 0 0 0)
+		(property "LCSC Part #" "C7509515"
+			(at 0 0 180)
 			(unlocked yes)
 			(layer "B.Fab")
 			(hide yes)
-			(uuid "0454e338-0fb3-4ce9-8c4c-ca0590b42e61")
+			(uuid "7bfa1f83-172e-491c-a8e6-ac1336bd4f79")
 			(effects
 				(font
 					(size 1 1)
@@ -2534,8 +2594,14 @@
 			)
 		)
 		(path "/294171ae-42d6-493b-8583-cb822d5cbb99")
-		(sheetname "Root")
+		(sheetname "/")
 		(sheetfile "WPalaSensor.kicad_sch")
+		(units
+			(unit
+				(name "A")
+				(pins "1" "2" "3" "4" "5" "6" "7" "8")
+			)
+		)
 		(attr through_hole)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -2707,7 +2773,7 @@
 			(layers "*.Cu" "*.Mask")
 			(remove_unused_layers no)
 			(net "unconnected-(J1-Tx-Pad1)")
-			(pinfunction "Tx")
+			(pinfunction "Tx_1")
 			(pintype "bidirectional+no_connect")
 			(uuid "fe3517e5-7df6-411e-b622-85d9e82dd50e")
 		)
@@ -2718,7 +2784,7 @@
 			(layers "*.Cu" "*.Mask")
 			(remove_unused_layers no)
 			(net "unconnected-(J1-Rx-Pad2)")
-			(pinfunction "Rx")
+			(pinfunction "Rx_2")
 			(pintype "bidirectional+no_connect")
 			(uuid "26657470-570d-4ebd-9adb-db4c008e5104")
 		)
@@ -2729,7 +2795,7 @@
 			(layers "*.Cu" "*.Mask")
 			(remove_unused_layers no)
 			(net "Net-(J1-D1)")
-			(pinfunction "D1")
+			(pinfunction "D1_3")
 			(pintype "bidirectional")
 			(uuid "65057e6c-283b-4cc2-85cf-e673e83a040d")
 		)
@@ -2740,7 +2806,7 @@
 			(layers "*.Cu" "*.Mask")
 			(remove_unused_layers no)
 			(net "Net-(J1-D2)")
-			(pinfunction "D2")
+			(pinfunction "D2_4")
 			(pintype "bidirectional")
 			(uuid "47ddb4cd-2100-4376-aa02-b59b165b4ba3")
 		)
@@ -2751,7 +2817,7 @@
 			(layers "*.Cu" "*.Mask")
 			(remove_unused_layers no)
 			(net "unconnected-(J1-D3-Pad5)")
-			(pinfunction "D3")
+			(pinfunction "D3_5")
 			(pintype "bidirectional+no_connect")
 			(uuid "a503f877-c0a8-4912-9d5a-b19cbd0b8c77")
 		)
@@ -2762,7 +2828,7 @@
 			(layers "*.Cu" "*.Mask")
 			(remove_unused_layers no)
 			(net "Net-(J1-D4)")
-			(pinfunction "D4")
+			(pinfunction "D4_6")
 			(pintype "bidirectional")
 			(uuid "49f3ec66-cf47-4f0c-a8da-ea2a4cca6cfe")
 		)
@@ -2773,7 +2839,7 @@
 			(layers "*.Cu" "*.Mask")
 			(remove_unused_layers no)
 			(net "GND")
-			(pinfunction "GND")
+			(pinfunction "GND_7")
 			(pintype "power_in")
 			(uuid "6791108c-5390-41ae-bff7-4fb2fae9bd04")
 		)
@@ -2784,7 +2850,7 @@
 			(layers "*.Cu" "*.Mask")
 			(remove_unused_layers no)
 			(net "unconnected-(J1-5V-Pad8)")
-			(pinfunction "5V")
+			(pinfunction "5V_8")
 			(pintype "power_in+no_connect")
 			(uuid "9b9e8f76-084b-46f8-9782-f6e8bc522e82")
 		)
@@ -2858,12 +2924,12 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" "C7509515"
-			(at 0 0 0)
+		(property "LCSC Part #" "C7509515"
+			(at 0 0 180)
 			(unlocked yes)
 			(layer "B.Fab")
 			(hide yes)
-			(uuid "839e5b33-3362-40b7-86eb-84e4c612667b")
+			(uuid "1abc5dfa-6f44-44ed-b86a-fa7b609c859f")
 			(effects
 				(font
 					(size 1 1)
@@ -2873,8 +2939,14 @@
 			)
 		)
 		(path "/129a0287-7976-4591-9423-cbb1fae83b8a")
-		(sheetname "Root")
+		(sheetname "/")
 		(sheetfile "WPalaSensor.kicad_sch")
+		(units
+			(unit
+				(name "A")
+				(pins "1" "2" "3" "4" "5" "6" "7" "8")
+			)
+		)
 		(attr through_hole)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -3046,7 +3118,7 @@
 			(layers "*.Cu" "*.Mask")
 			(remove_unused_layers no)
 			(net "unconnected-(J2-Rst-Pad1)")
-			(pinfunction "Rst")
+			(pinfunction "Rst_1")
 			(pintype "bidirectional+no_connect")
 			(uuid "f8193b41-2885-4139-b704-0edab2d27214")
 		)
@@ -3057,7 +3129,7 @@
 			(layers "*.Cu" "*.Mask")
 			(remove_unused_layers no)
 			(net "unconnected-(J2-A0-Pad2)")
-			(pinfunction "A0")
+			(pinfunction "A0_2")
 			(pintype "bidirectional+no_connect")
 			(uuid "62f5659c-1878-4ca8-9684-3ee50deb3044")
 		)
@@ -3068,7 +3140,7 @@
 			(layers "*.Cu" "*.Mask")
 			(remove_unused_layers no)
 			(net "unconnected-(J2-D0-Pad3)")
-			(pinfunction "D0")
+			(pinfunction "D0_3")
 			(pintype "bidirectional+no_connect")
 			(uuid "11f207cb-06d5-4400-a7e4-867c9acd4fd4")
 		)
@@ -3079,7 +3151,7 @@
 			(layers "*.Cu" "*.Mask")
 			(remove_unused_layers no)
 			(net "unconnected-(J2-D5-Pad4)")
-			(pinfunction "D5")
+			(pinfunction "D5_4")
 			(pintype "bidirectional+no_connect")
 			(uuid "2dba4b99-b9a4-42da-a40b-9ecc3e77bd2a")
 		)
@@ -3090,7 +3162,7 @@
 			(layers "*.Cu" "*.Mask")
 			(remove_unused_layers no)
 			(net "unconnected-(J2-D6-Pad5)")
-			(pinfunction "D6")
+			(pinfunction "D6_5")
 			(pintype "bidirectional+no_connect")
 			(uuid "217e7c42-a350-4113-bb7c-f4de2541e785")
 		)
@@ -3101,7 +3173,7 @@
 			(layers "*.Cu" "*.Mask")
 			(remove_unused_layers no)
 			(net "unconnected-(J2-D7-Pad6)")
-			(pinfunction "D7")
+			(pinfunction "D7_6")
 			(pintype "bidirectional+no_connect")
 			(uuid "dcb7a07f-88ef-4d5f-a5bd-9091ad756b26")
 		)
@@ -3112,7 +3184,7 @@
 			(layers "*.Cu" "*.Mask")
 			(remove_unused_layers no)
 			(net "unconnected-(J2-D8-Pad7)")
-			(pinfunction "D8")
+			(pinfunction "D8_7")
 			(pintype "bidirectional+no_connect")
 			(uuid "ac6e5e71-6a0e-4e8a-833c-f9d0f70505e6")
 		)
@@ -3123,7 +3195,7 @@
 			(layers "*.Cu" "*.Mask")
 			(remove_unused_layers no)
 			(net "VCC")
-			(pinfunction "3.3V")
+			(pinfunction "3.3V_8")
 			(pintype "power_out")
 			(uuid "97ec5451-97ef-4eb3-b341-d015d3c1e247")
 		)

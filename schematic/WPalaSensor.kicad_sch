@@ -2348,7 +2348,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C7509515"
+		(property "LCSC Part #" "C7509515"
 			(at 102.87 34.29 0)
 			(hide yes)
 			(show_name no)
@@ -2682,7 +2682,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C7509515"
+		(property "LCSC Part #" "C7509515"
 			(at 95.25 34.29 0)
 			(hide yes)
 			(show_name no)
@@ -2792,7 +2792,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C17673"
+		(property "LCSC Part #" "C17673"
 			(at 72.39 54.61 0)
 			(hide yes)
 			(show_name no)
@@ -2884,7 +2884,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C49678"
+		(property "LCSC Part #" "C49678"
 			(at 38.1 39.37 0)
 			(hide yes)
 			(show_name no)
@@ -3587,7 +3587,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C7171"
+		(property "LCSC Part #" "C7171"
 			(at 34.29 58.42 0)
 			(hide yes)
 			(show_name no)
@@ -3598,7 +3598,7 @@
 				)
 			)
 		)
-		(property "JlcRotOffset" "180"
+		(property "FT Rotation Offset" "180"
 			(at 34.29 58.42 0)
 			(hide yes)
 			(show_name no)
@@ -3690,7 +3690,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C17673"
+		(property "LCSC Part #" "C17673"
 			(at 67.31 25.4 0)
 			(hide yes)
 			(show_name no)
@@ -3781,7 +3781,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C474881"
+		(property "LCSC Part #" "C474881"
 			(at 20.32 36.83 0)
 			(hide yes)
 			(show_name no)
@@ -3792,7 +3792,7 @@
 				)
 			)
 		)
-		(property "JlcRotOffset" "180"
+		(property "FT Rotation Offset" "180"
 			(at 20.32 36.83 0)
 			(hide yes)
 			(show_name no)
@@ -4183,7 +4183,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C144198"
+		(property "LCSC Part #" "C144198"
 			(at 53.34 34.29 0)
 			(hide yes)
 			(show_name no)
@@ -4194,7 +4194,7 @@
 				)
 			)
 		)
-		(property "JlcRotOffset" "90"
+		(property "FT Rotation Offset" "90"
 			(at 53.34 34.29 0)
 			(hide yes)
 			(show_name no)
@@ -4298,7 +4298,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C17673"
+		(property "LCSC Part #" "C17673"
 			(at 76.2 25.4 0)
 			(hide yes)
 			(show_name no)
@@ -4466,7 +4466,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C49678"
+		(property "LCSC Part #" "C49678"
 			(at 19.05 58.42 0)
 			(hide yes)
 			(show_name no)
@@ -4556,7 +4556,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C17520"
+		(property "LCSC Part #" "C17520"
 			(at 30.48 34.29 90)
 			(hide yes)
 			(show_name no)
