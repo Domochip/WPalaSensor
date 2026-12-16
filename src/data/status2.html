@@ -7,7 +7,8 @@
     .flow { position: relative; display: grid; grid-template-columns: 1.15fr .7fr 1.1fr 1fr; grid-template-rows: auto auto 46px; column-gap: 56px; row-gap: 14px; align-items: center; padding-top: 6px; }
     .flow > svg.wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
     .node { position: relative; z-index: 1; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-width: 0; transition: opacity .3s, border-color .3s; }
-    .node .h { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); font-weight: 550; }
+    /* wraps: a pill too wide for the title's line goes below it instead of squeezing the title */
+    .node .h { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; color: var(--muted); font-weight: 550; }
     .node .h svg { flex: none; }
     .node .h .pill { margin-left: auto; }
     .node .v { font-size: 26px; font-weight: 650; letter-spacing: -.4px; margin-top: 2px; }
@@ -82,9 +83,10 @@
             </div>
 
             <div class="node" id="nOut">
-                <div class="h"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Sent to the stove</div>
+                <div class="h"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Sent to the stove<span class="pill warn" id="calPill" hidden>calibration</span></div>
                 <div class="v"><span id="pushed">-</span><small>°C</small></div>
                 <div class="m" data-k="pushedtempage"></div>
+                <div class="m" id="calInfo" hidden></div>
                 <dl class="res">
                     <dt>Emulated thermistor</dt><dd id="res">-</dd>
                     <dt>DAC value</dt><dd data-k="dac">-</dd>
@@ -165,8 +167,16 @@
         $('#corrInfo', root).textContent = fbOn ? 'from feedback' : 'no feedback';
 
         // output: temperature sent, emulated thermistor (same formula as /gdac)
-        $('#pushed', root).textContent = temp(s.pushedtemp, 2);
+        // calibration in progress: the stove receives the calibration value (from the DAC, none without DAC) instead of the real temperature
+        const calibrating = s.calibration > 0;
+        $('#pushed', root).textContent = calibrating ? temp(s.calibrationtemp, 2) : temp(s.pushedtemp, 2);
         $('#res', root).textContent = s.dac > 0 ? ((10400 * 4096 / s.dac - 8200) / 1000).toFixed(1) + ' kΩ' : '-';
+        $('#calPill', root).hidden = $('#calInfo', root).hidden = !calibrating;
+        $('[data-k="pushedtempage"]', root).hidden = calibrating; // age of the real temperature sent
+        if (calibrating) {
+            const end = new Date(calibrationReceived + s.calibration * 1000);
+            $('#calInfo', root).textContent = 'Calibration value, real temperature back by ' + end.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
 
         // stove feedback
         $('#stoveTitle', root).textContent = fbOn ? 'Stove reads' : 'Stove';
@@ -215,8 +225,11 @@
     const resizeObserver = new ResizeObserver(drawWires);
     resizeObserver.observe($('#flow', root));
 
+    let calibrationReceived = 0; // time (ms) the calibration time left was received
     function showStatus(data) {
+        if (data.calibration !== undefined) calibrationReceived = Date.now();
         Object.assign(status, data);
+        if (!('calibrationtemp' in data)) delete status.calibrationtemp; // only sent during a calibration
         fillStatus(root, data, statusFormats);
         render();
     }

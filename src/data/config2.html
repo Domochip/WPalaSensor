@@ -32,7 +32,7 @@
                 </div>
             </div>
             <div class="reveal" id="calibReveal"><div><div class="inner fields">
-                <div class="help">Each button pauses the sensor refresh for 20 periods (<span id="twentyRefreshPeriodDuration"></span> seconds), so the stove display can be checked.</div>
+                <div class="help">While calibrating, the stove receives the calibration value instead of the real temperature: it goes back to the real temperature when this panel is closed, the page is left, the settings are saved, or 10 minutes after the last button press.</div>
                 <div class="actions-list">
                     <div>
                         <div class="txt"><b>Step 1: 10°</b><span>Adjust until the stove displays 10.0° <span id="set10res" aria-live="polite"></span></span></div>
@@ -282,11 +282,28 @@
 
     // -- Calibration --------------------------------------------------------------
 
+    // true once a calibration value was sent: the device then keeps it until the calibration is ended
+    let calibrating = false;
+
+    // ends the calibration on the device (back to the real temperature), when a calibration value was sent
+    function endCalibration() {
+        if (!calibrating) return;
+        calibrating = false;
+        post("/sdac", '{"end":1}', null, null);
+    }
+
     $('#calibButton', root).addEventListener('click', function () {
         const open = $('#calibReveal', root).classList.toggle('open');
         this.textContent = open ? 'Close' : 'Calibrate';
-        $('#twentyRefreshPeriodDuration', root).textContent = $('#rp', root).value * 20;
+        if (!open) endCalibration();
     });
+
+    // tab or browser closed: best effort (the device also ends it by itself after 10 minutes)
+    const onPageHide = () => {
+        if (calibrating) navigator.sendBeacon('/sdac', '{"end":1}');
+        calibrating = false;
+    };
+    window.addEventListener('pagehide', onPageHide);
 
     function getSteinhartHart(R1, T1, R2, T2, R3, T3) {
         T1 = T1 + 273.15; T2 = T2 + 273.15; T3 = T3 + 273.15;
@@ -312,6 +329,7 @@
         $(selector, root).addEventListener('click', function () {
             const error = $(errorSelector, root);
             error.textContent = '';
+            calibrating = true;
             post("/sdac", payload, function () {
                 getJSON("/gdac", function (data) { resistances[temperature] = data.res; },
                     function (response) { showError(error, response || 'reading thermistor value'); });
@@ -353,4 +371,10 @@
     });
 
     configForm(root, id);
+
+    // cleanup called by unloadPage() when leaving this page: end any calibration
+    return function () {
+        window.removeEventListener('pagehide', onPageHide);
+        endCalibration();
+    };
 </script>

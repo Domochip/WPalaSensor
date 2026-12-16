@@ -111,7 +111,11 @@ private:
 
   bool _needRefresh = false;
   unsigned long _lastRefreshMillis = 0;
-  uint8_t _skipTick = 0;
+  // calibration: the DAC keeps the value set from the calibration panel (/sdac) and the refresh is paused,
+  // until the panel ends it, the configuration is saved or CALIBRATION_MAX_MS passed since the last calibration request
+  static constexpr uint32_t CALIBRATION_MAX_MS = 10UL * 60 * 1000;
+  bool _calibrating = false;
+  unsigned long _calibrationMillis = 0; // last calibration request
   MqttUpdate _mqttUpdate;
   MqttHassDiscovery _mqttHassDiscovery;
 
@@ -144,6 +148,8 @@ private:
   void fetchHaTemperatureHttp();
   void fetchCBoxTemperatureHttp();
   void refresh();
+  void startCalibration();
+  void stopCalibration();
   void broadcastMqttStatus();
   void mqttConnectedCallback();
   void mqttMessageCallback(char *topic, uint8_t *payload, unsigned int length);

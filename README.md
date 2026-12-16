@@ -182,7 +182,7 @@ Click **Calibrate** to open the calibration assistant. It finds the coefficients
 5. **Save & apply** to use them
 
 > [!TIP]
-> Each button pauses the sensor refresh for 20 refresh periods, so you have time to check the stove display. The stove may need a little time to show the new value: wait before pressing **−** / **+** again. Saving the settings ends the pause.
+> While calibrating, the stove receives the calibration value instead of the real temperature, so you have time to check the stove display. The stove may need a little time to show the new value: wait before pressing **−** / **+** again. The real temperature comes back when you close the calibration panel, leave the page, save the settings, or 10 minutes after the last button press.
 
 #### Home Automation sensor
 

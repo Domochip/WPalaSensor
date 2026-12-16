@@ -302,9 +302,10 @@ void WPalaSensor::refresh()
     mqttPublishAllStatus(_mqttMan);
   }
 
-  if (_skipTick)
+  // calibration in progress: the DAC keeps the calibration value (status still sent, with the time left)
+  if (_calibrating)
   {
-    _skipTick--;
+    broadcastMqttStatus();
     return;
   }
 
@@ -411,6 +412,28 @@ void WPalaSensor::refresh()
     _mqttMan.publish(topic, val, true);
   }
 #endif
+}
+
+//------------------------------------------
+// Calibration request from the calibration panel: pause the refresh (again) for CALIBRATION_MAX_MS
+void WPalaSensor::startCalibration()
+{
+  if (!_calibrating)
+    LOG_SERIAL_PRINTLN(F("Calibration started"));
+  _calibrating = true;
+  _calibrationMillis = millis();
+}
+
+//------------------------------------------
+// End of calibration: the next refresh pushes the real temperature again.
+// Stove feedback received during the calibration was about the calibration value: the first refresh doesn't use it for the correction
+void WPalaSensor::stopCalibration()
+{
+  if (!_calibrating)
+    return;
+  LOG_SERIAL_PRINTLN(F("Calibration ended"));
+  _calibrating = false;
+  _firstRefreshTick = true;
 }
 
 //------------------------------------------
@@ -776,6 +799,24 @@ void WPalaSensor::fillStatusJSON(JsonVariant json)
   json[F("pushedtemp")] = dtostrf(_pushedTemperature, 0, 2, buf);
   json[F("pushedtempage")] = ((millis() - _pushedTemperatureMillis) / 1000);
   json[F("dac")] = _dac.getValue();
+
+  // seconds left before the calibration value is replaced by the real temperature (0: no calibration)
+  uint16_t calibrationLeft = 0;
+  if (_calibrating)
+  {
+    uint32_t elapsed = millis() - _calibrationMillis;
+    if (elapsed < CALIBRATION_MAX_MS)
+      calibrationLeft = (CALIBRATION_MAX_MS - elapsed + 999) / 1000; // rounded up: 0 only once the calibration is over
+  }
+  json[F("calibration")] = calibrationLeft;
+
+  // temperature the stove receives during the calibration: from the DAC value (also after −/+ steps),
+  // with the current Steinhart-Hart coefficients (none without DAC)
+  if (calibrationLeft && _dac.getValue())
+  {
+    double lnR = log((10400.0 * 4096 / _dac.getValue()) - 8200); // emulated thermistor resistance (> 2 kΩ, DAC value ≤ 4095)
+    json[F("calibrationtemp")] = dtostrf(1 / (_shA + _shB * lnR + _shC * lnR * lnR * lnR) - 273.15, 0, 2, buf);
+  }
 }
 
 //------------------------------------------
@@ -804,7 +845,7 @@ bool WPalaSensor::appInit(bool reInit /* = false */)
   _stoveRequestResult = 0;
 
   // end any calibration pause: after saving, the new configuration must apply
-  _skipTick = 0;
+  stopCalibration();
 
   // flag to force refresh to see immediate result (init and reinit)
   _needRefresh = true;
@@ -848,7 +889,6 @@ void WPalaSensor::appInitWebServer(WebServer &server)
   server.on(F("/sdac"), HTTP_POST,
             [this, &server]()
             {
-#define TICK_TO_SKIP 20
               JsonDocument json;
               DeserializationError error = deserializeJson(json, server.arg(F("plain")));
 
@@ -860,13 +900,20 @@ void WPalaSensor::appInitWebServer(WebServer &server)
 
               JsonVariant jv;
 
+              // end of calibration (panel closed, page left...): back to the real temperature right away
+              if (json[F("end")].is<JsonVariant>() && _calibrating)
+              {
+                stopCalibration();
+                _needRefresh = true;
+              }
+
               // look for temperature to apply
               if ((jv = json[F("temperature")]).is<JsonVariant>())
               {
                 // convert and set it
                 setDac(jv.as<float>());
-                // go for refresh tick skipped (time to look a value on stove)
-                _skipTick = TICK_TO_SKIP;
+                // pause the refresh (time to look at the value on the stove)
+                startCalibration();
               }
 
               // look for increase of dac
@@ -874,8 +921,8 @@ void WPalaSensor::appInitWebServer(WebServer &server)
               {
                 // go one step up
                 setDacValue(_dac.getValue() + 1);
-                // go for refresh tick skipped (time to look a value on stove)
-                _skipTick = TICK_TO_SKIP;
+                // pause the refresh (time to look at the value on the stove)
+                startCalibration();
               }
 
               // look for decrease of dac
@@ -883,8 +930,8 @@ void WPalaSensor::appInitWebServer(WebServer &server)
               {
                 // go one step down
                 setDacValue(_dac.getValue() - 1);
-                // go for refresh tick skipped (time to look a value on stove)
-                _skipTick = TICK_TO_SKIP;
+                // pause the refresh (time to look at the value on the stove)
+                startCalibration();
               }
 
 #if DEVELOPPER_MODE
@@ -894,8 +941,8 @@ void WPalaSensor::appInitWebServer(WebServer &server)
               {
                 // convert and set it
                 setDacValue(jv.as<int>());
-                // go for refresh tick skipped (time to look a value on stove)
-                _skipTick = TICK_TO_SKIP;
+                // pause the refresh (time to look at the value on the stove)
+                startCalibration();
               }
 
               // look for resistance to apply
@@ -903,12 +950,15 @@ void WPalaSensor::appInitWebServer(WebServer &server)
               {
                 // convert resistance value and call right function
                 setDac(jv.as<int>());
-                // go for refresh tick skipped (time to look a value on stove)
-                _skipTick = TICK_TO_SKIP;
+                // pause the refresh (time to look at the value on the stove)
+                startCalibration();
               }
 #endif
 
               server.send(200);
+
+              // show the calibration state (and the DAC value) on the status page
+              broadcastMqttStatus();
             });
 
   // register EventSource
@@ -932,6 +982,13 @@ void WPalaSensor::appRun()
 
     // publish update information when requested and once a day
     _mqttUpdate.run(_mqttMan);
+  }
+
+  // calibration left unfinished (page closed...): back to the real temperature
+  if (_calibrating && millis() - _calibrationMillis >= CALIBRATION_MAX_MS)
+  {
+    stopCalibration();
+    _needRefresh = true;
   }
 
   // request a refresh every refreshPeriod seconds
