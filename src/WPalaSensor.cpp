@@ -651,6 +651,16 @@ bool WPalaSensor::parseConfigJSON(JsonVariant json, bool fromWebPage /* = false 
 // Normalise and validate configuration — disable protocols with missing required fields
 void WPalaSensor::validateConfig()
 {
+  // Port given with the HTTP hostname (host:port): must be 1 to 65535, otherwise removed (e.g. hand-edited backup)
+  char *port = strchr(_ha.http.hostname, ':');
+  if (port)
+  {
+    char *end;
+    unsigned long value = strtoul(port + 1, &end, 10);
+    if (!isdigit((unsigned char)port[1]) || *end || value < 1 || value > 65535)
+      *port = '\0';
+  }
+
   // Normalise HomeAssistant hostname: append ":8123" if no port is specified and TLS is off
   if (_ha.protocol == HaProtocol::Http && _ha.http.type == HaHttpType::HomeAssistant)
     if (_ha.http.hostname[0] && !strchr(_ha.http.hostname, ':') && !_ha.http.tls && (strlen(_ha.http.hostname) + 5 < sizeof(_ha.http.hostname) - 1))

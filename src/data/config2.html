@@ -103,7 +103,7 @@
                         </div>
                         <div class="field">
                             <label for="hahhost">Hostname</label>
-                            <input type="text" id="hahhost" name="hahhost" required maxlength="64" pattern="[A-Za-z0-9\-.]+" placeholder="IP or DNS name" class="mono">
+                            <input type="text" id="hahhost" name="hahhost" required maxlength="64" pattern="[A-Za-z0-9\-.]+(:[0-9]{1,5})?" placeholder="IP or DNS name, optional :port" title="IP or DNS name, followed by :port if not the default one" class="mono">
                         </div>
                     </div>
                     <label class="switch">

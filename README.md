@@ -192,7 +192,7 @@ Click **Calibrate** to open the calibration assistant. It finds the coefficients
 With **HTTP**, the module requests the temperature at each refresh:
 
 - **Type**: **Jeedom Virtual**, **Fibaro** or **Home Assistant**
-- **Hostname**: IP or DNS name of your home automation server. For Home Assistant without SSL/TLS, `:8123` is added if no port is given
+- **Hostname**: IP or DNS name of your home automation server, followed by `:port` if it doesn't use the default one (e.g. `192.168.1.10:8124`). For Home Assistant without SSL/TLS, `:8123` is added if no port is given
 - **SSL/TLS**: use HTTPS (the certificate is not verified)
 - Jeedom: **API key** and **Temperature id** (command id)
 - Fibaro: **Username**, **Password** and **Temperature id** (device id)
