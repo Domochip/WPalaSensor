@@ -8,50 +8,34 @@ static bool parseMqttTemperature(const uint8_t *payload, unsigned int length, bo
   if (!payload || !temperatureKey)
     return false;
 
-  const uint8_t *valueStart = payload;
-  unsigned int valueLen = length;
+  const char *p = (const char *)payload;
+  const char *end = p + length;
 
+  // For JSON: start just after "key":
   if (isJSONPayload)
   {
-    valueLen = 0;
-    const size_t keyLength = strlen(temperatureKey);
-    if (length > 0 && payload[0] == '{' && keyLength > 0)
-    {
-      for (unsigned int i = 0; i + keyLength + 3 <= length; i++)
-      {
-        if (payload[i] != '"' || memcmp(payload + i + 1, temperatureKey, keyLength) != 0 ||
-            payload[i + keyLength + 1] != '"' || payload[i + keyLength + 2] != ':')
-          continue;
-
-        valueStart = payload + i + keyLength + 3;
-        while (valueStart < payload + length &&
-               (*valueStart == ' ' || *valueStart == '\t' || *valueStart == '\r' || *valueStart == '\n'))
-          valueStart++;
-
-        while (valueStart + valueLen < payload + length)
-        {
-          char c = valueStart[valueLen];
-          if ((c >= '0' && c <= '9') || c == '+' || c == '-' || c == '.' || c == 'e' || c == 'E')
-            valueLen++;
-          else
-            break;
-        }
-        break;
-      }
-    }
+    size_t keyLength = strlen(temperatureKey);
+    while (p + keyLength + 3 <= end && !(p[0] == '"' && !memcmp(p + 1, temperatureKey, keyLength) && p[keyLength + 1] == '"' && p[keyLength + 2] == ':'))
+      p++;
+    if (keyLength == 0 || p + keyLength + 3 > end)
+      return false;
+    p += keyLength + 3;
   }
 
-  if (valueLen == 0)
-    return false;
-
-  char temperatureBuffer[7];
-  unsigned int len = min(valueLen, 6u);
-  memcpy(temperatureBuffer, valueStart, len);
-  temperatureBuffer[len] = 0;
+  // the number, after optional blanks ("21.5 °C" gives "21.5"); too long to be a temperature: rejected
+  while (p < end && isspace((unsigned char)*p))
+    p++;
+  char buffer[8];
+  size_t len = 0;
+  while (p + len < end && p[len] && strchr("0123456789+-.eE", p[len]))
+    if (++len >= sizeof(buffer))
+      return false;
+  memcpy(buffer, p, len);
+  buffer[len] = 0;
 
   char *endPtr;
-  temperature = strtof(temperatureBuffer, &endPtr);
-  return endPtr != temperatureBuffer;
+  temperature = strtof(buffer, &endPtr);
+  return len > 0 && endPtr == buffer + len;
 }
 
 //-----------------------------------------------------------------------
