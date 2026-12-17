@@ -101,6 +101,20 @@ private:
   double _shB;
   // Steinhart-Hart coefficient C
   double _shC;
+  enum class ShSource : uint8_t
+  {
+    Default = 0,
+    Automatic = 1,
+    Manual = 2,
+    Typed = 3
+  };
+  // where the coefficients come from (shown by the settings page)
+  struct
+  {
+    ShSource source;    // Default, Automatic, Manual or Typed
+    uint8_t pointCount; // measured points they were calculated from (0: default or typed-in values)
+    uint32_t time;      // time of the calibration or of the change (epoch, 0: unknown)
+  } _shOrigin;
   HomeAutomation _ha;
 
   // Run variables
@@ -116,6 +130,28 @@ private:
   static constexpr uint32_t CALIBRATION_MAX_MS = 10UL * 60 * 1000;
   bool _calibrating = false;
   unsigned long _calibrationMillis = 0; // last calibration request
+
+  // calibration points: the temperatures sent to the stove (10°, 20° and 30° required for a manual calibration)
+  static constexpr uint8_t CAL_POINTS = 7;
+  static const float CAL_TARGETS[CAL_POINTS];
+  struct CalPoint
+  {
+    double resistance; // emulated thermistor resistance sent (0: not sent)
+    float stove;       // temperature the stove measured (NaN: not measured)
+  };
+  CalPoint _calPoints[CAL_POINTS];
+
+  // last calibration result, kept until restart: one row per point used
+  struct CalResult
+  {
+    ShSource kind;     // Automatic or Manual
+    uint8_t count = 0; // points (0: no result yet)
+    float target[CAL_POINTS];
+    float stove[CAL_POINTS];
+    float errorBefore[CAL_POINTS]; // stove - previous coefficients
+    float errorNow[CAL_POINTS];    // stove - new coefficients
+  } _calResult;
+
   MqttUpdate _mqttUpdate;
   MqttHassDiscovery _mqttHassDiscovery;
 
@@ -150,6 +186,10 @@ private:
   void refresh();
   void startCalibration();
   void stopCalibration();
+  double dacResistance();
+  int8_t calPointIndex(float temperature);
+  bool fitCalibration(ShSource kind, String &error);
+  void fillCalibrationJSON(JsonVariant json);
   void broadcastMqttStatus();
   void mqttConnectedCallback();
   void mqttMessageCallback(char *topic, uint8_t *payload, unsigned int length);

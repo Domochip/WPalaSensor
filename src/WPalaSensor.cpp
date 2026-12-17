@@ -10,6 +10,97 @@ static constexpr float ROOM_TEMPERATURE_MAX = 65.0f;
 // Emulated thermistor resistance limit (ohms): the DAC already gives its minimum (1) above about 21 MΩ, and 8200 + resistance stays far from int overflow
 static constexpr int MAX_RESISTANCE = 100000000;
 
+// Calibration points: temperatures sent to the stove
+const float WPalaSensor::CAL_TARGETS[WPalaSensor::CAL_POINTS] = {10, 14, 17, 20, 23, 26, 30};
+
+// A calibration is refused above this RMS error (°C): the points don't fit one curve
+static constexpr float CAL_MAX_RMS = 0.2f;
+
+// Steinhart-Hart: 1/T = A + B ln(R) + C ln(R)^3, T in kelvin
+static double shTemperature(double a, double b, double c, double resistance)
+{
+  double l = log(resistance);
+  return 1 / (a + b * l + c * l * l * l) - 273.15;
+}
+
+// Steinhart-Hart reverse function: resistance of the thermistor at temperature (°C), NaN or infinite with bad coefficients
+static double shResistance(double a, double b, double c, float temperature)
+{
+  double x = (1 / c) * (a - (1 / (temperature + 273.15)));
+  double y = sqrt(pow(b / (3 * c), 3) + pow(x / 2, 2));
+  return exp(cbrt(y - (x / 2)) - cbrt(y + (x / 2)));
+}
+
+// Least squares fit of the Steinhart-Hart coefficients to n points (resistance, °C), n >= 3 (exact with 3 points).
+// Modified Gram-Schmidt on the columns 1, ln(R), ln(R)^3: they are nearly collinear, normal equations would lose precision
+static bool shFit(const double *resistance, const float *temperature, uint8_t n, double &a, double &b, double &c)
+{
+  if (n < 3 || n > 7)
+    return false;
+  double q[4][7]; // columns 1, L, L^3, then 1/T
+  for (uint8_t i = 0; i < n; i++)
+  {
+    double l = log(resistance[i]);
+    q[0][i] = 1;
+    q[1][i] = l;
+    q[2][i] = l * l * l;
+    q[3][i] = 1 / (temperature[i] + 273.15);
+  }
+  double r[3][4] = {};
+  for (uint8_t j = 0; j < 4; j++)
+  {
+    double before = 0; // column norm before removing the previous columns
+    for (uint8_t i = 0; i < n; i++)
+      before += q[j][i] * q[j][i];
+    for (uint8_t k = 0; k < j && k < 3; k++)
+    {
+      double dot = 0;
+      for (uint8_t i = 0; i < n; i++)
+        dot += q[k][i] * q[j][i];
+      r[k][j] = dot;
+      for (uint8_t i = 0; i < n; i++)
+        q[j][i] -= dot * q[k][i];
+    }
+    if (j == 3)
+      break;
+    double norm = 0;
+    for (uint8_t i = 0; i < n; i++)
+      norm += q[j][i] * q[j][i];
+    // nothing left of the column (e.g. two points with the same resistance): no single solution
+    if (!(norm > 1e-18 * before))
+      return false;
+    norm = sqrt(norm);
+    r[j][j] = norm;
+    for (uint8_t i = 0; i < n; i++)
+      q[j][i] /= norm;
+  }
+  c = r[2][3] / r[2][2];
+  b = (r[1][3] - r[1][2] * c) / r[1][1];
+  a = (r[0][3] - r[0][1] * b - r[0][2] * c) / r[0][0];
+  return isfinite(a) && isfinite(b) && isfinite(c);
+}
+
+// Usable coefficients: from 0 to 65°C the resistance exists and decreases (no infinite, negative or folding curve)
+static bool shUsable(double a, double b, double c)
+{
+  double previous = INFINITY;
+  for (int t = 0; t <= 65; t += 5)
+  {
+    double resistance = shResistance(a, b, c, t);
+    if (!isfinite(resistance) || resistance <= 0 || resistance >= previous)
+      return false;
+    previous = resistance;
+  }
+  return true;
+}
+
+// Current time (epoch), 0 until the time is known
+static uint32_t nowEpoch()
+{
+  time_t now = time(nullptr);
+  return now > 1000000000 ? (uint32_t)now : 0;
+}
+
 static bool parseMqttTemperature(const uint8_t *payload, unsigned int length, bool isJSONPayload,
                                  const char *temperatureKey, float &temperature)
 {
@@ -58,13 +149,8 @@ void WPalaSensor::setDac(float temperature, bool EEPROM /* = false*/)
   // limited to the range the simulator can send
   temperature = constrain(temperature, ROOM_TEMPERATURE_MIN, ROOM_TEMPERATURE_MAX);
 
-  // convert temperature from Celsius to Kevin degrees
-  float temperatureK = temperature + 273.15;
-
   // calculate resistance value based on provided temperature
-  double x = (1 / _shC) * (_shA - (1 / temperatureK));
-  double y = sqrt(pow(_shB / (3 * _shC), 3) + pow(x / 2, 2));
-  double resistance = exp(cbrt(y - (x / 2)) - cbrt(y + (x / 2)));
+  double resistance = shResistance(_shA, _shB, _shC, temperature);
 
   // bad Steinhart-Hart coefficients (e.g. C = 0) give no usable resistance: the DAC keeps its value
   if (!isfinite(resistance) || resistance < 0 || resistance > MAX_RESISTANCE)
@@ -443,6 +529,139 @@ void WPalaSensor::stopCalibration()
   LOG_SERIAL_PRINTLN(F("Calibration ended"));
   _calibrating = false;
   _firstRefreshTick = true;
+  // points of an unfinished manual calibration are dropped
+  for (CalPoint &point : _calPoints)
+    point = {0, NAN};
+}
+
+//------------------------------------------
+// Emulated thermistor resistance of the current DAC value (0 without DAC)
+double WPalaSensor::dacResistance()
+{
+  uint16_t value = _dac.getValue();
+  return value ? 10400.0 * 4096 / value - 8200 : 0;
+}
+
+//------------------------------------------
+// Index in CAL_TARGETS (and _calPoints) of a calibration point temperature received by /sdac, -1 if it isn't one
+int8_t WPalaSensor::calPointIndex(float temperature)
+{
+  for (uint8_t i = 0; i < CAL_POINTS; i++)
+    if (fabsf(temperature - CAL_TARGETS[i]) < 0.01f)
+      return i;
+  return -1;
+}
+
+//------------------------------------------
+// Calculates the coefficients from the measured points, then saves them (the correction restarts from 0).
+// Manual: 10°, 20° and 30° are required. Returns false with the reason in error
+bool WPalaSensor::fitCalibration(ShSource kind, String &error)
+{
+  double resistance[CAL_POINTS];
+  float temperature[CAL_POINTS];
+  uint8_t index[CAL_POINTS];
+  uint8_t n = 0;
+  for (uint8_t i = 0; i < CAL_POINTS; i++)
+    if (_calPoints[i].resistance > 0 && !isnan(_calPoints[i].stove))
+    {
+      resistance[n] = _calPoints[i].resistance;
+      temperature[n] = _calPoints[i].stove;
+      index[n++] = i;
+    }
+    else if (CAL_TARGETS[i] == 10 || CAL_TARGETS[i] == 20 || CAL_TARGETS[i] == 30)
+    {
+      error = F("10°, 20° and 30° are required");
+      return false;
+    }
+
+  double a, b, c;
+  if (!shFit(resistance, temperature, n, a, b, c) || !shUsable(a, b, c))
+  {
+    error = F("the values don't give a usable curve: check them");
+    return false;
+  }
+
+  // the points must lie on one curve: RMS error of the new curve on them (always 0 with 3 points, the curve passes through them).
+  // Only checked here, not shown: the settings page shows the error of each point
+  if (n > 3)
+  {
+    double sum = 0;
+    for (uint8_t i = 0; i < n; i++)
+    {
+      double e = temperature[i] - shTemperature(a, b, c, resistance[i]);
+      sum += e * e;
+    }
+    if (sqrt(sum / n) > CAL_MAX_RMS)
+    {
+      error = F("the values don't fit one curve: check them");
+      return false;
+    }
+  }
+
+  // result, kept until restart
+  _calResult.kind = kind;
+  _calResult.count = n;
+  for (uint8_t i = 0; i < n; i++)
+  {
+    _calResult.target[i] = CAL_TARGETS[index[i]];
+    _calResult.stove[i] = temperature[i];
+    _calResult.errorBefore[i] = temperature[i] - shTemperature(_shA, _shB, _shC, resistance[i]);
+    _calResult.errorNow[i] = temperature[i] - shTemperature(a, b, c, resistance[i]);
+  }
+
+  // new coefficients saved: the correction was for the previous ones
+  _shA = a;
+  _shB = b;
+  _shC = c;
+  _shOrigin.source = kind;
+  _shOrigin.pointCount = n;
+  _shOrigin.time = nowEpoch();
+  saveConfig();
+  _stoveDelta = 0;
+  LOG_SERIAL_PRINTLN(F("Calibration saved"));
+  return true;
+}
+
+//------------------------------------------
+// Calibration state for the settings page (/gcal): coefficients and their source, manual points, last result
+void WPalaSensor::fillCalibrationJSON(JsonVariant json)
+{
+  json[F("sha")] = serialized(String(_shA, 16));
+  json[F("shb")] = serialized(String(_shB, 16));
+  json[F("shc")] = serialized(String(_shC, 16));
+  json[F("shsrc")] = static_cast<uint8_t>(_shOrigin.source);
+  json[F("shpts")] = _shOrigin.pointCount;
+  json[F("shtime")] = _shOrigin.time;
+  json[F("calibrating")] = _calibrating;
+
+  // manual points: [target, measured by the stove or null], only the ones sent
+  JsonArray points = json[F("points")].to<JsonArray>();
+  for (uint8_t i = 0; i < CAL_POINTS; i++)
+    if (_calPoints[i].resistance > 0)
+    {
+      JsonArray point = points.add<JsonArray>();
+      point.add(CAL_TARGETS[i]);
+      if (isnan(_calPoints[i].stove))
+        point.add(nullptr);
+      else
+        point.add(_calPoints[i].stove);
+    }
+
+  // last result: [target, stove, error before, error now]
+  if (_calResult.count)
+  {
+    JsonObject result = json[F("result")].to<JsonObject>();
+    result[F("kind")] = static_cast<uint8_t>(_calResult.kind);
+    JsonArray rows = result[F("rows")].to<JsonArray>();
+    for (uint8_t i = 0; i < _calResult.count; i++)
+    {
+      JsonArray row = rows.add<JsonArray>();
+      row.add(_calResult.target[i]);
+      row.add(_calResult.stove[i]);
+      row.add(round(_calResult.errorBefore[i] * 100) / 100);
+      row.add(round(_calResult.errorNow[i] * 100) / 100);
+    }
+  }
 }
 
 //------------------------------------------
@@ -568,6 +787,9 @@ void WPalaSensor::setConfigDefaultValues()
   _shA = 0.0010418107149703;
   _shB = 0.0002249955839098;
   _shC = 0.0000003246246447;
+  _shOrigin.source = ShSource::Default;
+  _shOrigin.pointCount = 0;
+  _shOrigin.time = 0;
 
   _ha.protocol = HaProtocol::Disabled;
   _ha.temperatureTimeout = 300;
@@ -602,9 +824,26 @@ bool WPalaSensor::parseConfigJSON(JsonVariant json, bool fromWebPage /* = false 
 {
   parseField(json[F("rp")], _refreshPeriod);
 
+  double shA = _shA, shB = _shB, shC = _shC;
   parseField(json[F("sha")], _shA);
   parseField(json[F("shb")], _shB);
   parseField(json[F("shc")], _shC);
+  // where the coefficients come from: decided by the module, only read back from the saved file or a backup
+  if (!fromWebPage)
+  {
+    parseField(json[F("shsrc")], _shOrigin.source);
+    parseField(json[F("shpts")], _shOrigin.pointCount);
+    parseField(json[F("shtime")], _shOrigin.time);
+  }
+
+  // coefficients typed in the settings page: the correction was for the previous ones
+  if (fromWebPage && (_shA != shA || _shB != shB || _shC != shC))
+  {
+    _shOrigin.source = ShSource::Typed;
+    _shOrigin.pointCount = 0;
+    _shOrigin.time = nowEpoch();
+    _stoveDelta = 0;
+  }
 
   // Home Automation common
   parseField(json[F("haproto")], _ha.protocol);
@@ -728,6 +967,9 @@ void WPalaSensor::fillConfigJSON(JsonVariant json, bool forSaveFile /* = false *
   json[F("sha")] = serialized(String(_shA, 16));
   json[F("shb")] = serialized(String(_shB, 16));
   json[F("shc")] = serialized(String(_shC, 16));
+  json[F("shsrc")] = static_cast<uint8_t>(_shOrigin.source);
+  json[F("shpts")] = _shOrigin.pointCount;
+  json[F("shtime")] = _shOrigin.time;
 
   // Home Automation common
   json[F("haproto")] = static_cast<uint8_t>(_ha.protocol);
@@ -926,31 +1168,52 @@ void WPalaSensor::appInitWebServer(WebServer &server)
                 _needRefresh = true;
               }
 
-              // look for temperature to apply
-              if ((jv = json[F("temperature")]).is<JsonVariant>())
+              // calibration point to send to the stove (one of CAL_TARGETS): the Set button
+              if ((jv = json[F("set")]).is<JsonVariant>())
               {
-                // convert and set it
-                setDac(jv.as<float>());
+                int8_t i = calPointIndex(jv.as<float>());
+                if (i < 0)
+                {
+                  server.send(400, F("text/html"), F("Not a calibration point"));
+                  return;
+                }
+                setDac(CAL_TARGETS[i]);
                 // pause the refresh (time to look at the value on the stove)
+                startCalibration();
+                // the resistance sent is kept, the stove value is asked again
+                _calPoints[i] = {dacResistance(), NAN};
+              }
+
+              // temperature displayed by the stove for a point set before (manual calibration): the OK button
+              if ((jv = json[F("measured")]).is<JsonVariant>())
+              {
+                int8_t i = calPointIndex(jv.as<float>());
+                float stove = json[F("stove")] | NAN;
+                if (i < 0 || !_calibrating || !(_calPoints[i].resistance > 0))
+                {
+                  server.send(400, F("text/html"), F("Set this temperature first"));
+                  return;
+                }
+                if (isnan(stove) || fabsf(stove - CAL_TARGETS[i]) > 5)
+                {
+                  server.send(400, F("text/html"), F("The stove value must be within 5° of the temperature sent"));
+                  return;
+                }
+                _calPoints[i].stove = roundTenth(stove);
                 startCalibration();
               }
 
-              // look for increase of dac
-              if (json[F("up")].is<JsonVariant>())
+              // calculate and save the coefficients from the points (manual calibration), then back to the real temperature
+              if (json[F("fit")].is<JsonVariant>())
               {
-                // go one step up
-                setDacValue(_dac.getValue() + 1);
-                // pause the refresh (time to look at the value on the stove)
-                startCalibration();
-              }
-
-              // look for decrease of dac
-              if (json[F("down")].is<JsonVariant>())
-              {
-                // go one step down
-                setDacValue(_dac.getValue() - 1);
-                // pause the refresh (time to look at the value on the stove)
-                startCalibration();
+                String error;
+                if (!fitCalibration(ShSource::Manual, error))
+                {
+                  server.send(400, F("text/html"), error);
+                  return;
+                }
+                stopCalibration();
+                _needRefresh = true;
               }
 
 #if DEVELOPPER_MODE
@@ -978,6 +1241,18 @@ void WPalaSensor::appInitWebServer(WebServer &server)
 
               // show the calibration state (and the DAC value) on the status page
               broadcastMqttStatus();
+            });
+
+  // Calibration state (settings page)
+  server.on(F("/gcal"), HTTP_GET,
+            [this, &server]()
+            {
+              JsonDocument json;
+              fillCalibrationJSON(json);
+              String payload;
+              serializeJson(json, payload);
+              server.sendHeader(F("Cache-Control"), F("no-cache"));
+              server.send(200, F("application/json"), payload);
             });
 
   // register EventSource
@@ -1030,4 +1305,7 @@ WPalaSensor::WPalaSensor() : Application(CustomApp), _ds18b20(ONEWIRE_BUS_PIN), 
 {
   // Init I2c for DAC
   Wire.begin();
+
+  for (CalPoint &point : _calPoints)
+    point = {0, NAN};
 }
