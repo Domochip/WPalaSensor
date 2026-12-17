@@ -2,6 +2,14 @@
 
 static float roundTenth(float v) { return round(v * 10.0f) / 10.0f; }
 
+// Temperature range the simulator can send to the stove: below 0°C the stove reads 0°C,
+// above 65°C (DAC code 4000) the MCP4725 output is no longer accurate (near its supply rail)
+static constexpr float ROOM_TEMPERATURE_MIN = 0.0f;
+static constexpr float ROOM_TEMPERATURE_MAX = 65.0f;
+
+// Emulated thermistor resistance limit (ohms): the DAC already gives its minimum (1) above about 21 MΩ, and 8200 + resistance stays far from int overflow
+static constexpr int MAX_RESISTANCE = 100000000;
+
 static bool parseMqttTemperature(const uint8_t *payload, unsigned int length, bool isJSONPayload,
                                  const char *temperatureKey, float &temperature)
 {
@@ -43,13 +51,26 @@ static bool parseMqttTemperature(const uint8_t *payload, unsigned int length, bo
 //-----------------------------------------------------------------------
 void WPalaSensor::setDac(float temperature, bool EEPROM /* = false*/)
 {
+  // NaN: nothing to send, the DAC keeps its value (its conversion to int below would be undefined)
+  if (isnan(temperature))
+    return;
+
+  // limited to the range the simulator can send
+  temperature = constrain(temperature, ROOM_TEMPERATURE_MIN, ROOM_TEMPERATURE_MAX);
+
   // convert temperature from Celsius to Kevin degrees
   float temperatureK = temperature + 273.15;
 
-  // calculate and return resistance value based on provided temperature
+  // calculate resistance value based on provided temperature
   double x = (1 / _shC) * (_shA - (1 / temperatureK));
   double y = sqrt(pow(_shB / (3 * _shC), 3) + pow(x / 2, 2));
-  setDac((int)(exp(cbrt(y - (x / 2)) - cbrt(y + (x / 2)))), EEPROM);
+  double resistance = exp(cbrt(y - (x / 2)) - cbrt(y + (x / 2)));
+
+  // bad Steinhart-Hart coefficients (e.g. C = 0) give no usable resistance: the DAC keeps its value
+  if (!isfinite(resistance) || resistance < 0 || resistance > MAX_RESISTANCE)
+    return;
+
+  setDac((int)resistance, EEPROM);
 }
 //-----------------------------------------------------------------------
 // Set DAC equivalent resistance
@@ -59,6 +80,9 @@ void WPalaSensor::setDac(int resistance, bool EEPROM /* = false*/)
   // a negative resistance (e.g. from bad coefficients) would divide by zero or give a negative value
   if (resistance < 0)
     resistance = 0;
+  // and a huge one would overflow 8200 + resistance (the DAC minimum is reached long before)
+  if (resistance > MAX_RESISTANCE)
+    resistance = MAX_RESISTANCE;
 
   // calculate DAC value
   uint32_t value = 8200 + 2200;
@@ -336,11 +360,12 @@ void WPalaSensor::refresh()
   }
 
   // Set DAC position according to resistance calculated from temperature to display with delta
-  setDac(temperatureToDisplay + _stoveDelta);
+  // (limited to the room temperature range, like setDac does)
+  _pushedTemperature = constrain(temperatureToDisplay + _stoveDelta, ROOM_TEMPERATURE_MIN, ROOM_TEMPERATURE_MAX);
+  setDac(_pushedTemperature);
 
   _lastTemperatureUsed = temperatureToDisplay;
 
-  _pushedTemperature = temperatureToDisplay + _stoveDelta;
   _pushedTemperatureMillis = millis();
 
   // broadcast refreshed values via SSE
