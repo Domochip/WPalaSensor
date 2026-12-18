@@ -222,6 +222,8 @@ private:
   MQTTMan _mqttMan;
   SSEServer _sse;
 
+  static float roundTenth(float v);
+  static uint32_t nowEpoch();
   void setDac(float temperature, bool EEPROM = false);
   void setDac(int resistance, bool EEPROM = false);
   void setDacValue(int value, bool EEPROM = false);
@@ -229,6 +231,8 @@ private:
   bool cboxGet(uint32_t ip, const __FlashStringHelper *command, const __FlashStringHelper *key, float &value, int *httpCode = nullptr);
   void fetchCBoxTemperatureHttp();
   void refresh();
+
+  // calibration (WPalaSensorCalibration.cpp)
   void startCalibration();
   void stopCalibration();
   double dacResistance();
@@ -240,6 +244,8 @@ private:
   void endAutoCalibration(AutoCalFailure failure = AutoCalFailure::None);
   uint16_t autoCalSecondsLeft();
   void fillCalibrationJSON(JsonVariant json);
+  void handleSdac(WebServer &server);
+
   void broadcastMqttStatus();
   void mqttConnectedCallback();
   void mqttMessageCallback(char *topic, uint8_t *payload, unsigned int length);
