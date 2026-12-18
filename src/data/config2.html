@@ -1,7 +1,9 @@
 <!-- one form (#f, saved as /sc2) in four cards: Output to the stove, Home Automation sensor, Stove feedback, MQTT -->
 <!-- settings of an unused protocol are in a disabled fieldset: not sent, so the firmware keeps their values -->
 <style>
-    .row3 { grid-template-columns: 1fr 1fr 1fr; }
+    /* one line per coefficient: its letter, then the full value (16 decimals) */
+    .coef-grid { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 10px; }
+    .coef-grid label { font-weight: 600; font-size: 13px; color: var(--muted); }
     /* calibration status on one line (Calibrated, Not calibrated or Typed in, then where the coefficients come from),
        the coefficients folded under the Coefficients button */
     .coef { padding: 10px 14px; border: 1px solid var(--line); border-radius: 11px; }
@@ -75,10 +77,13 @@
                     </div>
                     <div class="reveal" id="coefRev"><div><div class="inner fields">
                         <div class="coef-h" id="shLbl">Steinhart-Hart coefficients</div>
-                        <div class="row2 row3" role="group" aria-labelledby="shLbl">
-                            <input type="number" id="sha" name="sha" step="0.0000000000000001" title="Coeff A" aria-label="Coefficient A" placeholder="A" class="mono">
-                            <input type="number" id="shb" name="shb" step="0.0000000000000001" title="Coeff B" aria-label="Coefficient B" placeholder="B" class="mono">
-                            <input type="number" id="shc" name="shc" step="0.0000000000000001" title="Coeff C" aria-label="Coefficient C" placeholder="C" class="mono">
+                        <div class="coef-grid" role="group" aria-labelledby="shLbl">
+                            <label for="sha">A</label>
+                            <input type="number" id="sha" name="sha" step="0.0000000000000001" aria-label="Coefficient A" class="mono">
+                            <label for="shb">B</label>
+                            <input type="number" id="shb" name="shb" step="0.0000000000000001" aria-label="Coefficient B" class="mono">
+                            <label for="shc">C</label>
+                            <input type="number" id="shc" name="shc" step="0.0000000000000001" aria-label="Coefficient C" class="mono">
                         </div>
                         <div class="help">Set by the calibration. Only needed to type known values back in; saved with Save, which also resets the correction to 0.</div>
                     </div></div></div>
@@ -131,7 +136,7 @@
                     </div>
                     <div class="resline" id="aRes" hidden><span class="pill" id="aPill"></span><span id="aResText"></span></div>
                     <table class="ptable" id="aTable" hidden>
-                        <thead><tr><th>Target</th><th>Stove T1</th><th>Error before</th><th>Error now</th></tr></thead>
+                        <thead><tr><th>Target</th><th>Stove measured</th><th>Error before</th><th>Error now</th></tr></thead>
                         <tbody id="aBody"></tbody>
                     </table>
                 </div>
@@ -400,9 +405,15 @@
         const text = Object.assign(document.createElement('span'), { textContent: parts.filter(Boolean).join(' · ') });
         $('#coefSrc', root).replaceChildren(status, text);
     }
+    // coefficients shown in plain decimals like the settings file (0.0000000207299910, not 2.0729991e-8)
+    function coefFill(data) {
+        ['sha', 'shb', 'shc'].forEach(name => {
+            if (data[name] != null) form.elements[name].value = (+data[name]).toFixed(16);
+        });
+    }
     // coefficients saved by a calibration: shown without being a change to save
     function coefSet(data) {
-        ['sha', 'shb', 'shc'].forEach(name => form.elements[name].value = data[name]);
+        coefFill(data);
         coefInfo = data;
         coefTyped = false;
         coefShow();
@@ -501,17 +512,18 @@
         }
 
         // points: the measured ones while running, the result once done
+        // (measured: the stove temperature averaged while it held, so to the hundredth)
         let rows = '';
         if (running) {
             const sent = Object.fromEntries((cal.points || []).map(p => [p[0], p]));
             rows = targets.map((t, i) => {
                 const p = sent[t];
-                if (i < a.point && p && p[1] != null) return `<tr><td>${fmtDeg(t)}</td><td>${fmtDeg(p[1])}</td><td>${fmtErr(p[1] - t)}</td><td>-</td></tr>`;
+                if (i < a.point && p && p[1] != null) return `<tr><td>${fmtDeg(t)}</td><td>${fmtDeg(p[1], 2)}</td><td>${fmtErr(p[1] - t)}</td><td>-</td></tr>`;
                 if (i === a.point) return `<tr class="cur"><td>${fmtDeg(t)}</td><td>measuring…</td><td></td><td></td></tr>`;
                 return `<tr class="todo"><td>${fmtDeg(t)}</td><td>-</td><td></td><td></td></tr>`;
             }).join('');
         } else if (a.state === 2 && cal.result?.kind === 1)
-            rows = cal.result.rows.map(r => `<tr><td>${fmtDeg(r[0])}</td><td>${fmtDeg(r[1])}</td><td>${fmtErr(r[2])}</td><td>${fmtErr(r[3])}</td></tr>`).join('');
+            rows = cal.result.rows.map(r => `<tr><td>${fmtDeg(r[0])}</td><td>${fmtDeg(r[1], 2)}</td><td>${fmtErr(r[2])}</td><td>${fmtErr(r[3])}</td></tr>`).join('');
         $('#aBody', root).innerHTML = rows;
         $('#aTable', root).hidden = !rows;
     }
@@ -561,7 +573,7 @@
             <div>The stove must be off and stay off for the next 20 minutes: WPalaSensor sends it temperatures from 10° to 30°.</div>
             <div>Make sure no chrono program or timer will turn it on.</div>
         </div>`);
-        if (!await confirmDialog({ title: 'Before starting', body, confirmLabel: 'Start' })) return;
+        if (!await confirmDialog({ title: 'Before starting', body, confirmLabel: 'Start', focusCancel: true })) return;
         this.disabled = true;
         $('#aInfo', root).textContent = 'Checking the WPalaControl/ConnectionBox and the stove...';
         post('/scal', JSON.stringify(payload), () => {
@@ -697,6 +709,7 @@
 
     configForm(root, id, {
         afterLoad: (form, data) => {
+            coefFill(data);
             coefInfo = data;
             coefShow();
         },
