@@ -289,7 +289,7 @@
     function endCalibration() {
         if (!calibrating) return;
         calibrating = false;
-        post("/sdac", '{"end":1}', null, null);
+        post("/scal", '{"end":1}', null, null);
     }
 
     $('#calibButton', root).addEventListener('click', function () {
@@ -300,7 +300,7 @@
 
     // tab or browser closed: best effort (the device also ends it by itself after 10 minutes)
     const onPageHide = () => {
-        if (calibrating) navigator.sendBeacon('/sdac', '{"end":1}');
+        if (calibrating) navigator.sendBeacon('/scal', '{"end":1}');
         calibrating = false;
     };
     window.addEventListener('pagehide', onPageHide);
@@ -330,7 +330,7 @@
             const error = $(errorSelector, root);
             error.textContent = '';
             calibrating = true;
-            post("/sdac", payload, function () {
+            post("/scal", payload, function () {
                 getJSON("/gdac", function (data) { resistances[temperature] = data.res; },
                     function (response) { showError(error, response || 'reading thermistor value'); });
             }, function (response) { showError(error, response); });

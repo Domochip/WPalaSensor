@@ -126,7 +126,7 @@ private:
 
   bool _needRefresh = false;
   unsigned long _lastRefreshMillis = 0;
-  // calibration: the DAC keeps the value set from the calibration panel (/sdac) and the refresh is paused,
+  // calibration: the DAC keeps the value set from the calibration panel (/scal) and the refresh is paused,
   // until the panel ends it, the configuration is saved or CALIBRATION_MAX_MS passed since the last calibration request
   static constexpr uint32_t CALIBRATION_MAX_MS = 10UL * 60 * 1000;
   bool _calibrating = false;
@@ -244,7 +244,7 @@ private:
   void endAutoCalibration(AutoCalFailure failure = AutoCalFailure::None);
   uint16_t autoCalSecondsLeft();
   void fillCalibrationJSON(JsonVariant json);
-  void handleSdac(WebServer &server);
+  void handleScal(WebServer &server);
 
   void broadcastMqttStatus();
   void mqttConnectedCallback();

@@ -931,9 +931,9 @@ void WPalaSensor::appInitWebServer(WebServer &server)
             });
 
   // SetDAC
-  server.on(F("/sdac"), HTTP_POST,
+  server.on(F("/scal"), HTTP_POST,
             [this, &server]()
-            { handleSdac(server); });
+            { handleScal(server); });
 
   // Calibration state (settings page)
   server.on(F("/gcal"), HTTP_GET,

@@ -43,7 +43,7 @@ double WPalaSensor::dacResistance()
 }
 
 //------------------------------------------
-// Index in CAL_TARGETS (and _calPoints) of a calibration point temperature received by /sdac, -1 if it isn't one
+// Index in CAL_TARGETS (and _calPoints) of a calibration point temperature received by /scal, -1 if it isn't one
 int8_t WPalaSensor::calPointIndex(float temperature)
 {
   for (uint8_t i = 0; i < CAL_POINTS; i++)
@@ -338,8 +338,8 @@ void WPalaSensor::fillCalibrationJSON(JsonVariant json)
 }
 
 //------------------------------------------
-// /sdac: calibration requests of the settings page (set, measured, fit, auto, end)
-void WPalaSensor::handleSdac(WebServer &server)
+// /scal: calibration requests of the settings page (set, measured, fit, auto, end)
+void WPalaSensor::handleScal(WebServer &server)
 {
   JsonDocument json;
   DeserializationError error = deserializeJson(json, server.arg(F("plain")));
