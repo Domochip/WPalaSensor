@@ -101,7 +101,7 @@
 
                 <div class="choice-panel" id="autoPanel" hidden>
                     <ol class="help steps">
-                        <li>Turn the stove off.</li>
+                        <li>Turn the stove off, with no chrono or timer that could turn it on.</li>
                         <li>Click <b>Auto calibrate</b>: WPalaSensor sends 7 temperatures one after the other and reads what the stove measures.</li>
                         <li>About 11 min later, the coefficients are saved. You can leave this page meanwhile.</li>
                     </ol>
@@ -543,7 +543,7 @@
     }
 
     $('#autoip', root).addEventListener('input', () => $('#aErr', root).hidden = true);
-    $('#autoBtn', root).addEventListener('click', function () {
+    $('#autoBtn', root).addEventListener('click', async function () {
         const error = $('#aErr', root);
         error.hidden = true;
         const payload = { auto: 1 };
@@ -556,6 +556,12 @@
             }
             payload.ip = ip;
         }
+        // the stove receives 10° to 30° for up to 20 min (7 temperatures, 3 min at most each): it must not light meanwhile
+        const body = html(`<div style="display:grid;gap:10px">
+            <div>The stove must be off and stay off for the next 20 minutes: WPalaSensor sends it temperatures from 10° to 30°.</div>
+            <div>Make sure no chrono program or timer will turn it on.</div>
+        </div>`);
+        if (!await confirmDialog({ title: 'Before starting', body, confirmLabel: 'Start' })) return;
         this.disabled = true;
         $('#aInfo', root).textContent = 'Checking the WPalaControl/ConnectionBox and the stove...';
         post('/scal', JSON.stringify(payload), () => {
