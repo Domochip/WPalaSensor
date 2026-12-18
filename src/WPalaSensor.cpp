@@ -647,6 +647,9 @@ bool WPalaSensor::parseConfigJSON(JsonVariant json, bool fromWebPage /* = false 
     _shOrigin.pointCount = 0;
     _shOrigin.time = nowEpoch();
     _stoveDelta = 0;
+    // an earlier automatic calibration's result no longer applies (one in progress is ended by appInit: settings saved)
+    if (_autoCal.state != AutoCalState::Running)
+      _autoCal.state = AutoCalState::Idle;
   }
 
   // Home Automation common

@@ -427,6 +427,7 @@ void WPalaSensor::handleScal(WebServer &server)
       return;
     }
     stopCalibration();
+    _autoCal.state = AutoCalState::Idle; // an earlier automatic calibration's result no longer applies
     _needRefresh = true;
   }
 
