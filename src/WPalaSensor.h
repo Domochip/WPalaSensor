@@ -15,6 +15,7 @@
 #include <SPI.h>
 #include <math.h>
 #include "SingleDS18B20.h"
+#include "SteinhartHart.h"
 #include <MCP4725.h>
 
 class WPalaSensor : public Application
@@ -133,6 +134,7 @@ private:
 
   // calibration points: the temperatures sent to the stove (10°, 20° and 30° required for a manual calibration)
   static constexpr uint8_t CAL_POINTS = 7;
+  static_assert(CAL_POINTS <= SH_FIT_MAX_POINTS, "shFit takes at most SH_FIT_MAX_POINTS points");
   static const float CAL_TARGETS[CAL_POINTS];
   struct CalPoint
   {
