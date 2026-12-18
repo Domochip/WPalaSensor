@@ -548,6 +548,27 @@ void WPalaSensor::mqttAddHassEntities(HassDevice &hassDevice)
                             "}"));
     hassDevice.addEntity(json, F("binary_sensor"), F("TempFallback"));
   }
+
+  //
+  // Calibration sensor: automatic calibration running or failed, otherwise whether the coefficients come from a calibration
+  // (built field by field: the template's quotes need no escaping)
+  //
+  json.clear();
+  json[F("default_entity_id")] = F("sensor." CUSTOM_APP_MODEL "_calibration");
+  json[F("entity_category")] = F("diagnostic");
+  json[F("icon")] = F("mdi:thermometer-check");
+  json[F("name")] = F("Calibration");
+  json[F("object_id")] = F(CUSTOM_APP_MODEL "_calibration");
+  json[F("state_topic")] = F("~/App");
+  json[F("value_template")] = F("{% set a = value_json.autocal | default(0) | int %}"
+                                "{% set f = {1:'the WPalaControl/ConnectionBox stopped answering',2:'the stove was turned on',"
+                                "3:'the stove temperature did not follow',4:'the stove temperature was more than 5 degrees off',"
+                                "5:'the stove temperature did not settle',6:'unusable measurements',"
+                                "8:'settings saved during the calibration',9:'DAC not connected'} %}"
+                                "{% if a == 1 %}Running · {{ value_json.autocalpoint }} of 7"
+                                "{% elif a == 3 and value_json.autocalfail | int != 7 %}Failed: {{ f.get(value_json.autocalfail | int, 'stopped') }}"
+                                "{% else %}{{ {1:'Calibrated (automatic)',2:'Calibrated (manual)',3:'Typed in'}.get(value_json.shsrc | int, 'Not calibrated') }}{% endif %}");
+  hassDevice.addEntity(json, F("sensor"), F("Calibration"));
 }
 
 //------------------------------------------
@@ -853,6 +874,9 @@ void WPalaSensor::fillStatusJSON(JsonVariant json)
       calibrationLeft = (CALIBRATION_MAX_MS - elapsed + 999) / 1000; // rounded up: 0 only once the calibration is over
   }
   json[F("calibration")] = calibrationLeft;
+
+  // where the coefficients come from (0 default, 1 automatic, 2 manual, 3 typed in, 4 earlier firmware): Home Assistant Calibration sensor
+  json[F("shsrc")] = static_cast<uint8_t>(_shOrigin.source);
 
   // automatic calibration (0 none, 1 running, 2 done, 3 failed): its progress, then its result until restart
   if (_autoCal.state != AutoCalState::Idle)
