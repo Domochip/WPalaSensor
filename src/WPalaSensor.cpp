@@ -326,60 +326,66 @@ void WPalaSensor::fetchHaTemperatureHttp()
 }
 
 //------------------------------------------
-// Fetch CBox stove temperature via HTTP and update _stoveTemperature / _stoveTemperatureMillis
-void WPalaSensor::fetchCBoxTemperatureHttp()
+// Sends a command to a WPalaControl/ConnectionBox (e.g. GET%20TMPS) and reads the number given for key (e.g. T1).
+// httpCode (optional) gets the HTTP answer code
+bool WPalaSensor::cboxGet(uint32_t ip, const __FlashStringHelper *command, const __FlashStringHelper *key, float &value, int *httpCode /* = nullptr */)
 {
   WiFiClient client;
-
   HTTPClient http;
 
   // set timeOut
   http.setTimeout(5000);
 
-  // try to get current stove temperature info ----------------------
-  char cboxUrl[64];
-  IPAddress cboxIp(_ha.http.cboxIp);
-  snprintf_P(cboxUrl, sizeof(cboxUrl), PSTR("http://%d.%d.%d.%d/cgi-bin/sendmsg.lua?cmd=GET%%20TMPS"),
-             cboxIp[0], cboxIp[1], cboxIp[2], cboxIp[3]);
-  http.begin(client, cboxUrl);
+  String url(F("http://"));
+  url += IPAddress(ip).toString();
+  url += F("/cgi-bin/sendmsg.lua?cmd=");
+  url += command;
+  http.begin(client, url);
 
-  // send request
-  _stoveRequestResult = http.GET();
-  // if we get successfull HTTP answer
-  if (_stoveRequestResult == 200)
+  bool found = false;
+  int code = http.GET();
+  if (httpCode)
+    *httpCode = code;
+
+  // if we get successfull HTTP answer and find the key in it
+  String quotedKey('"');
+  quotedKey += key;
+  quotedKey += '"';
+  if (code == 200 && http.getStreamPtr()->find(quotedKey.c_str()))
   {
-    WiFiClient *stream = http.getStreamPtr();
+    char payload[8];
+    // read until the comma into payload variable
+    int nb = http.getStreamPtr()->readBytesUntil(',', payload, sizeof(payload) - 1);
+    payload[nb] = 0; // end payload char[]
 
-    // if we found T1 in answer
-    if (stream->find("\"T1\""))
+    // look for start position of the value
+    uint8_t pos = 0;
+    while (pos < nb && (payload[pos] == ' ' || payload[pos] == ':' || payload[pos] == '\t'))
+      pos++;
+
+    // convert to float: correct if at least one character was parsed
+    char *endPtr;
+    float parsed = strtof(payload + pos, &endPtr);
+    if (endPtr != payload + pos)
     {
-      char payload[8];
-      // read until the comma into payload variable
-      int nb = stream->readBytesUntil(',', payload, sizeof(payload) - 1);
-      payload[nb] = 0; // end payload char[]
-      // if we readed some bytes
-      if (nb)
-      {
-        // look for start position of T1 value
-        uint8_t posTRW = 0;
-        while ((payload[posTRW] == ' ' || payload[posTRW] == ':' || payload[posTRW] == '\t') && posTRW < nb)
-          posTRW++;
-
-        // convert to float
-        char *endPtr;
-        float stoveTemperature = strtof(payload + posTRW, &endPtr);
-
-        // if we got a correct value (at least one character was parsed)
-        if (endPtr != payload + posTRW)
-        {
-          // place it in global _stoveTemperature and store millis
-          _stoveTemperature = stoveTemperature;
-          _stoveTemperatureMillis = millis();
-        }
-      }
+      value = parsed;
+      found = true;
     }
   }
   http.end();
+  return found;
+}
+
+//------------------------------------------
+// Fetch CBox stove temperature via HTTP and update _stoveTemperature / _stoveTemperatureMillis
+void WPalaSensor::fetchCBoxTemperatureHttp()
+{
+  float stoveTemperature;
+  if (cboxGet(_ha.http.cboxIp, F("GET%20TMPS"), F("T1"), stoveTemperature, &_stoveRequestResult))
+  {
+    _stoveTemperature = stoveTemperature;
+    _stoveTemperatureMillis = millis();
+  }
 }
 
 //-----------------------------------------------------------------------
@@ -623,6 +629,160 @@ bool WPalaSensor::fitCalibration(ShSource kind, String &error)
 }
 
 //------------------------------------------
+// Starts the automatic calibration with the WPalaControl/ConnectionBox at ip: it must answer and the stove must be off.
+// Returns with the reason in error when it can't start
+void WPalaSensor::startAutoCalibration(uint32_t ip, String &error)
+{
+  if (_autoCal.state == AutoCalState::Running)
+  {
+    error = F("An automatic calibration is already in progress");
+    return;
+  }
+  if (!ip)
+  {
+    error = F("No WPalaControl/ConnectionBox IP");
+    return;
+  }
+  if (!_dacConnected)
+    _dacConnected = _dac.begin();
+  if (!_dacConnected)
+  {
+    error = F("DAC not connected");
+    return;
+  }
+  float value;
+  if (!cboxGet(ip, F("GET%20TMPS"), F("T1"), value) || !cboxGet(ip, F("GET%20STAT"), F("STATUS"), value))
+  {
+    error = F("No answer from the WPalaControl/ConnectionBox at ");
+    error += IPAddress(ip).toString();
+    return;
+  }
+  // stove status 0: off, 1: off (chrono)
+  if (value != 0 && value != 1)
+  {
+    error = F("The stove must be off");
+    return;
+  }
+
+  LOG_SERIAL_PRINTLN(F("Automatic calibration started"));
+  for (CalPoint &point : _calPoints)
+    point = {0, NAN};
+  _autoCal.state = AutoCalState::Running;
+  _autoCal.failure = AutoCalFailure::None;
+  _autoCal.ip = ip;
+  _autoCal.point = 0;
+  _autoCal.readFailures = 0;
+  startAutoCalPoint();
+}
+
+//------------------------------------------
+// Sends the current point to the stove (the refresh stays paused) and checks the stove is still off
+void WPalaSensor::startAutoCalPoint()
+{
+  setDac(CAL_TARGETS[_autoCal.point]);
+  startCalibration();
+  _calPoints[_autoCal.point] = {dacResistance(), NAN};
+  _autoCal.pointMillis = millis();
+  _autoCal.lastReadMillis = millis() - AUTOCAL_READ_PERIOD_MS; // first T1 read right away
+  _autoCal.firstT1 = NAN;
+  _autoCal.stableT1 = NAN;
+  _autoCal.t1 = NAN;
+
+  float status;
+  if (!cboxGet(_autoCal.ip, F("GET%20STAT"), F("STATUS"), status))
+  {
+    if (++_autoCal.readFailures >= 3)
+      endAutoCalibration(AutoCalFailure::NoAnswer);
+  }
+  else if (status != 0 && status != 1)
+    endAutoCalibration(AutoCalFailure::StoveOn);
+  if (_autoCal.state == AutoCalState::Running) // endAutoCalibration already sends the status
+    broadcastMqttStatus();
+}
+
+//------------------------------------------
+// Automatic calibration, called by appRun: reads T1 every AUTOCAL_READ_PERIOD_MS; a point is measured once sent for
+// AUTOCAL_MIN_POINT_MS and T1 within 0.1° for AUTOCAL_STABLE_MS. After the last point, the coefficients are calculated and saved
+void WPalaSensor::runAutoCalibration()
+{
+  if (_autoCal.state != AutoCalState::Running || millis() - _autoCal.lastReadMillis < AUTOCAL_READ_PERIOD_MS)
+    return;
+  _autoCal.lastReadMillis = millis();
+
+  float t1;
+  if (!cboxGet(_autoCal.ip, F("GET%20TMPS"), F("T1"), t1))
+  {
+    if (++_autoCal.readFailures >= 3)
+      endAutoCalibration(AutoCalFailure::NoAnswer);
+    return;
+  }
+  _autoCal.readFailures = 0;
+  _autoCal.t1 = t1;
+
+  const float target = CAL_TARGETS[_autoCal.point];
+  const uint32_t elapsed = millis() - _autoCal.pointMillis;
+  if (isnan(_autoCal.firstT1))
+    _autoCal.firstT1 = t1;
+  if (isnan(_autoCal.stableT1) || fabsf(t1 - _autoCal.stableT1) > 0.1f)
+  {
+    _autoCal.stableT1 = t1;
+    _autoCal.stableSinceMillis = millis();
+  }
+
+  if (elapsed >= AUTOCAL_MIN_POINT_MS)
+  {
+    // T1 should have moved toward a point far from where it started: WPalaSensor not connected to the stove probe input?
+    if (fabsf(target - _autoCal.firstT1) > 1 && fabsf(t1 - _autoCal.firstT1) < 0.2f)
+      return endAutoCalibration(AutoCalFailure::NotMoving);
+
+    if (millis() - _autoCal.stableSinceMillis >= AUTOCAL_STABLE_MS)
+    {
+      if (fabsf(t1 - target) > 5)
+        return endAutoCalibration(AutoCalFailure::TooFar);
+
+      _calPoints[_autoCal.point].stove = t1;
+      if (++_autoCal.point < CAL_POINTS)
+        return startAutoCalPoint();
+
+      // all points measured
+      String error;
+      if (!fitCalibration(ShSource::Automatic, error))
+        return endAutoCalibration(AutoCalFailure::BadFit);
+      return endAutoCalibration();
+    }
+  }
+  if (elapsed >= AUTOCAL_MAX_POINT_MS)
+    return endAutoCalibration(AutoCalFailure::NotStable);
+
+  broadcastMqttStatus();
+}
+
+//------------------------------------------
+// Ends the automatic calibration in progress, back to the real temperature: done (coefficients saved by fitCalibration)
+// without failure, otherwise failed with that reason (coefficients unchanged)
+void WPalaSensor::endAutoCalibration(AutoCalFailure failure /* = AutoCalFailure::None */)
+{
+  if (_autoCal.state != AutoCalState::Running)
+    return;
+  LOG_SERIAL_PRINTLN(failure == AutoCalFailure::None ? F("Automatic calibration done") : F("Automatic calibration aborted"));
+  _autoCal.state = failure == AutoCalFailure::None ? AutoCalState::Done : AutoCalState::Failed;
+  _autoCal.failure = failure;
+  _autoCal.endMillis = millis();
+  stopCalibration();
+  _needRefresh = true;
+  broadcastMqttStatus();
+}
+
+//------------------------------------------
+// Estimated seconds left of the automatic calibration in progress (AUTOCAL_POINT_ESTIMATE_MS per point)
+uint16_t WPalaSensor::autoCalSecondsLeft()
+{
+  uint32_t elapsed = millis() - _autoCal.pointMillis;
+  uint32_t current = elapsed < AUTOCAL_POINT_ESTIMATE_MS ? AUTOCAL_POINT_ESTIMATE_MS - elapsed : 0;
+  return (current + (CAL_POINTS - 1 - _autoCal.point) * AUTOCAL_POINT_ESTIMATE_MS) / 1000;
+}
+
+//------------------------------------------
 // Calibration state for the settings page (/gcal): coefficients and their source, manual points, last result
 void WPalaSensor::fillCalibrationJSON(JsonVariant json)
 {
@@ -633,6 +793,25 @@ void WPalaSensor::fillCalibrationJSON(JsonVariant json)
   json[F("shpts")] = _shOrigin.pointCount;
   json[F("shtime")] = _shOrigin.time;
   json[F("calibrating")] = _calibrating;
+  // WPalaControl/ConnectionBox of the Stove feedback, used by the automatic calibration (empty: an IP must be given)
+  json[F("cboxip")] = _ha.cboxProtocol == CBoxProtocol::Http ? WifiMan::ipToCString(_ha.http.cboxIp) : "";
+
+  // automatic calibration: state (0 none, 1 running, 2 done, 3 failed)
+  JsonObject autoCal = json[F("auto")].to<JsonObject>();
+  autoCal[F("state")] = static_cast<uint8_t>(_autoCal.state);
+  if (_autoCal.state != AutoCalState::Idle)
+  {
+    autoCal[F("ip")] = WifiMan::ipToCString(_autoCal.ip);
+    autoCal[F("failure")] = static_cast<uint8_t>(_autoCal.failure);
+    autoCal[F("point")] = _autoCal.point; // index of the point in progress (or of the failed one)
+  }
+  if (_autoCal.state == AutoCalState::Running)
+  {
+    autoCal[F("left")] = autoCalSecondsLeft();
+    autoCal[F("elapsed")] = (millis() - _autoCal.pointMillis) / 1000; // in the current point
+    if (!isnan(_autoCal.t1))
+      autoCal[F("t1")] = _autoCal.t1;
+  }
 
   // manual points: [target, measured by the stove or null], only the ones sent
   JsonArray points = json[F("points")].to<JsonArray>();
@@ -1071,13 +1250,28 @@ void WPalaSensor::fillStatusJSON(JsonVariant json)
   }
   json[F("calibration")] = calibrationLeft;
 
-  // temperature the stove receives during the calibration: from the DAC value (also after −/+ steps),
+  // automatic calibration (0 none, 1 running, 2 done, 3 failed): its progress, then its result until restart
+  if (_autoCal.state != AutoCalState::Idle)
+  {
+    json[F("autocal")] = static_cast<uint8_t>(_autoCal.state);
+    if (_autoCal.state == AutoCalState::Running)
+    {
+      json[F("autocalpoint")] = _autoCal.point + 1;
+      json[F("autocaltarget")] = CAL_TARGETS[_autoCal.point];
+      json[F("autocalleft")] = autoCalSecondsLeft();
+    }
+    else
+    {
+      json[F("autocalago")] = (millis() - _autoCal.endMillis) / 1000;
+      if (_autoCal.state == AutoCalState::Failed)
+        json[F("autocalfail")] = static_cast<uint8_t>(_autoCal.failure);
+    }
+  }
+
+  // temperature the stove receives during the calibration: from the DAC value,
   // with the current Steinhart-Hart coefficients (none without DAC)
   if (calibrationLeft && _dac.getValue())
-  {
-    double lnR = log((10400.0 * 4096 / _dac.getValue()) - 8200); // emulated thermistor resistance (> 2 kΩ, DAC value ≤ 4095)
-    json[F("calibrationtemp")] = dtostrf(1 / (_shA + _shB * lnR + _shC * lnR * lnR * lnR) - 273.15, 0, 2, buf);
-  }
+    json[F("calibrationtemp")] = dtostrf(shTemperature(_shA, _shB, _shC, dacResistance()), 0, 2, buf);
 }
 
 //------------------------------------------
@@ -1105,7 +1299,9 @@ bool WPalaSensor::appInit(bool reInit /* = false */)
   _stoveTemperatureMillis = millis() - (1000 * _refreshPeriod); // delta is kept but will evolve only if a new value is received
   _stoveRequestResult = 0;
 
-  // end any calibration pause: after saving, the new configuration must apply
+  // after the settings page's Save (reInit), a calibration in progress ends: the new configuration must apply
+  if (reInit)
+    endAutoCalibration(AutoCalFailure::SettingsSaved);
   stopCalibration();
 
   // flag to force refresh to see immediate result (init and reinit)
@@ -1164,8 +1360,31 @@ void WPalaSensor::appInitWebServer(WebServer &server)
               // end of calibration (panel closed, page left...): back to the real temperature right away
               if (json[F("end")].is<JsonVariant>() && _calibrating)
               {
+                endAutoCalibration(AutoCalFailure::Ended);
                 stopCalibration();
                 _needRefresh = true;
+              }
+
+              // automatic calibration: with the WPalaControl/ConnectionBox of the Stove feedback, otherwise with the ip given
+              if (json[F("auto")].is<JsonVariant>())
+              {
+                uint32_t ip = 0;
+                IPAddress address;
+                if (_ha.cboxProtocol == CBoxProtocol::Http)
+                  ip = _ha.http.cboxIp;
+                else if (address.fromString(json[F("ip")] | ""))
+                  ip = (uint32_t)address;
+                String error;
+                startAutoCalibration(ip, error);
+                server.send(error.length() ? 409 : 200, F("text/html"), error);
+                return;
+              }
+
+              // the automatic calibration sets the DAC by itself: only end is accepted meanwhile
+              if (_autoCal.state == AutoCalState::Running && !json[F("end")].is<JsonVariant>())
+              {
+                server.send(409, F("text/html"), F("Automatic calibration in progress"));
+                return;
               }
 
               // calibration point to send to the stove (one of CAL_TARGETS): the Set button
@@ -1277,6 +1496,8 @@ void WPalaSensor::appRun()
     // publish update information when requested and once a day
     _mqttUpdate.run(_mqttMan);
   }
+
+  runAutoCalibration();
 
   // calibration left unfinished (page closed...): back to the real temperature
   if (_calibrating && millis() - _calibrationMillis >= CALIBRATION_MAX_MS)

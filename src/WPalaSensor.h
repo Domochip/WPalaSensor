@@ -152,6 +152,48 @@ private:
     float errorNow[CAL_POINTS];    // stove - new coefficients
   } _calResult;
 
+  // automatic calibration: sends each point, reads T1 from the WPalaControl/ConnectionBox until it is stable
+  enum class AutoCalState : uint8_t
+  {
+    Idle = 0,
+    Running = 1,
+    Done = 2,
+    Failed = 3
+  };
+  enum class AutoCalFailure : uint8_t
+  {
+    None = 0,
+    NoAnswer = 1,      // WPalaControl/ConnectionBox not answering
+    StoveOn = 2,       // stove not off
+    NotMoving = 3,     // T1 doesn't follow the temperature sent
+    TooFar = 4,        // T1 more than 5° from the temperature sent
+    NotStable = 5,     // T1 not stable after 3 minutes
+    BadFit = 6,        // points don't fit a usable curve
+    Ended = 7,         // ended from the settings page
+    SettingsSaved = 8, // settings saved during the calibration
+    NoDac = 9          // DAC not connected
+  };
+  static constexpr uint32_t AUTOCAL_READ_PERIOD_MS = 5000;    // T1 read period
+  static constexpr uint32_t AUTOCAL_MIN_POINT_MS = 60000;     // minimum time per point
+  static constexpr uint32_t AUTOCAL_STABLE_MS = 30000;        // T1 within 0.1° for this time: point measured
+  static constexpr uint32_t AUTOCAL_MAX_POINT_MS = 180000;    // T1 not stable after this time: abort
+  static constexpr uint32_t AUTOCAL_POINT_ESTIMATE_MS = 90000; // usual time per point, for the time left
+  struct
+  {
+    AutoCalState state = AutoCalState::Idle;
+    AutoCalFailure failure = AutoCalFailure::None;
+    uint32_t ip = 0;
+    uint8_t point = 0;
+    unsigned long pointMillis = 0;       // start of the current point
+    unsigned long lastReadMillis = 0;    // last T1 read
+    unsigned long stableSinceMillis = 0; // since when T1 stays within 0.1° of stableT1
+    unsigned long endMillis = 0;         // end of the calibration
+    float firstT1 = NAN;                 // first T1 of the point
+    float stableT1 = NAN;
+    float t1 = NAN;                      // last T1 read
+    uint8_t readFailures = 0;            // failed T1 reads in a row
+  } _autoCal;
+
   MqttUpdate _mqttUpdate;
   MqttHassDiscovery _mqttHassDiscovery;
 
@@ -182,6 +224,7 @@ private:
   void setDac(int resistance, bool EEPROM = false);
   void setDacValue(int value, bool EEPROM = false);
   void fetchHaTemperatureHttp();
+  bool cboxGet(uint32_t ip, const __FlashStringHelper *command, const __FlashStringHelper *key, float &value, int *httpCode = nullptr);
   void fetchCBoxTemperatureHttp();
   void refresh();
   void startCalibration();
@@ -189,6 +232,11 @@ private:
   double dacResistance();
   int8_t calPointIndex(float temperature);
   bool fitCalibration(ShSource kind, String &error);
+  void startAutoCalibration(uint32_t ip, String &error);
+  void startAutoCalPoint();
+  void runAutoCalibration();
+  void endAutoCalibration(AutoCalFailure failure = AutoCalFailure::None);
+  uint16_t autoCalSecondsLeft();
   void fillCalibrationJSON(JsonVariant json);
   void broadcastMqttStatus();
   void mqttConnectedCallback();
