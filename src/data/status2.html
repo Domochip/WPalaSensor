@@ -166,7 +166,7 @@
         $('#corr', root).textContent = fbOn && s.stovedelta !== undefined ? (delta > 0 ? '+' : '') + delta.toFixed(2) : '+0.00';
         $('#corrInfo', root).textContent = fbOn ? 'from feedback' : 'no feedback';
 
-        // output: temperature sent, emulated thermistor (same formula as /gdac)
+        // output: temperature sent, emulated thermistor (same formula as dacResistance in the firmware)
         // calibration in progress: the stove receives the calibration value (from the DAC, none without DAC) instead of the real temperature
         const calibrating = s.calibration > 0;
         $('#pushed', root).textContent = calibrating ? temp(s.calibrationtemp, 2) : temp(s.pushedtemp, 2);

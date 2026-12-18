@@ -96,7 +96,7 @@ void WPalaSensor::setDac(int resistance, bool EEPROM /* = false*/)
 
 //-----------------------------------------------------------------------
 // Set DAC raw value, kept between 1 and 4095:
-// 4095 is the DAC maximum and 0 would make the resistance calculation of /gdac divide by zero
+// 4095 is the DAC maximum and 0 would mean an infinite emulated resistance (see dacResistance)
 //-----------------------------------------------------------------------
 void WPalaSensor::setDacValue(int value, bool EEPROM /* = false*/)
 {
@@ -908,29 +908,7 @@ bool WPalaSensor::appInit(bool reInit /* = false */)
 // code to register web request answer to the web server
 void WPalaSensor::appInitWebServer(WebServer &server)
 {
-  // GetDAC
-  server.on(F("/gdac"), HTTP_GET,
-            [this, &server]()
-            {
-              // 0 when the DAC could not be read at startup (e.g. not connected): no resistance to compute
-              if (!_dac.getValue())
-              {
-                server.send(500, F("text/html"), F("DAC not available"));
-                return;
-              }
-
-              String dpJSON('{');
-              dpJSON = dpJSON + F("\"res\":") + (((10400 * 4096) / _dac.getValue()) - 8200);
-#if DEVELOPPER_MODE
-              dpJSON = dpJSON + F(",\"dac\":") + _dac.getValue();
-#endif
-              dpJSON += '}';
-
-              server.sendHeader(F("Cache-Control"), F("no-cache"));
-              server.send(200, F("application/json"), dpJSON);
-            });
-
-  // SetDAC
+  // Calibration actions (settings page)
   server.on(F("/scal"), HTTP_POST,
             [this, &server]()
             { handleScal(server); });
