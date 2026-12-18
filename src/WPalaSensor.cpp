@@ -640,9 +640,21 @@ bool WPalaSensor::parseConfigJSON(JsonVariant json, bool fromWebPage /* = false 
     }
   }
 
-  // coefficients typed in the settings page: the correction was for the previous ones
-  if (fromWebPage && (_shA != shA || _shB != shB || _shC != shC))
+  // Settings page: its Save sends the coefficients too, whatever was changed, rounded to the 16 decimals it shows.
+  // A coefficient counts as typed only if it differs by more than that rounding (up to 0.5e-16; changing the 16th
+  // decimal is 1e-16): otherwise a calibration would turn into "Typed in" at the next Save of any setting
+  auto typed = [](double value, double previous)
+  { return fabs(value - previous) > 0.75e-16; };
+  if (fromWebPage && !typed(_shA, shA) && !typed(_shB, shB) && !typed(_shC, shC))
   {
+    // not typed: the coefficients stay as they were, with their full precision
+    _shA = shA;
+    _shB = shB;
+    _shC = shC;
+  }
+  else if (fromWebPage)
+  {
+    // typed: they come from the user, and the correction was for the previous ones
     _shOrigin.source = ShSource::Typed;
     _shOrigin.pointCount = 0;
     _shOrigin.time = nowEpoch();
