@@ -1,14 +1,26 @@
 #include "WPalaSensor.h"
 
-static float roundTenth(float v) { return round(v * 10.0f) / 10.0f; }
+float WPalaSensor::roundTenth(float v) { return round(v * 10.0f) / 10.0f; }
 
 // Temperature range the simulator can send to the stove: below 0°C the stove reads 0°C,
 // above 65°C (DAC code 4000) the MCP4725 output is no longer accurate (near its supply rail)
 static constexpr float ROOM_TEMPERATURE_MIN = 0.0f;
 static constexpr float ROOM_TEMPERATURE_MAX = 65.0f;
 
+// Default Steinhart-Hart coefficients (NTC10K of the stove)
+static constexpr double SH_DEFAULT_A = 0.0010418107149703;
+static constexpr double SH_DEFAULT_B = 0.0002249955839098;
+static constexpr double SH_DEFAULT_C = 0.0000003246246447;
+
 // Emulated thermistor resistance limit (ohms): the DAC already gives its minimum (1) above about 21 MΩ, and 8200 + resistance stays far from int overflow
 static constexpr int MAX_RESISTANCE = 100000000;
+
+// Current time (epoch), 0 until the time is known
+uint32_t WPalaSensor::nowEpoch()
+{
+  time_t now = time(nullptr);
+  return now > 1000000000 ? (uint32_t)now : 0;
+}
 
 static bool parseMqttTemperature(const uint8_t *payload, unsigned int length, bool isJSONPayload,
                                  const char *temperatureKey, float &temperature)
@@ -58,13 +70,8 @@ void WPalaSensor::setDac(float temperature, bool EEPROM /* = false*/)
   // limited to the range the simulator can send
   temperature = constrain(temperature, ROOM_TEMPERATURE_MIN, ROOM_TEMPERATURE_MAX);
 
-  // convert temperature from Celsius to Kevin degrees
-  float temperatureK = temperature + 273.15;
-
   // calculate resistance value based on provided temperature
-  double x = (1 / _shC) * (_shA - (1 / temperatureK));
-  double y = sqrt(pow(_shB / (3 * _shC), 3) + pow(x / 2, 2));
-  double resistance = exp(cbrt(y - (x / 2)) - cbrt(y + (x / 2)));
+  double resistance = shResistance(_shA, _shB, _shC, temperature);
 
   // bad Steinhart-Hart coefficients (e.g. C = 0) give no usable resistance: the DAC keeps its value
   if (!isfinite(resistance) || resistance < 0 || resistance > MAX_RESISTANCE)
@@ -94,7 +101,7 @@ void WPalaSensor::setDac(int resistance, bool EEPROM /* = false*/)
 
 //-----------------------------------------------------------------------
 // Set DAC raw value, kept between 1 and 4095:
-// 4095 is the DAC maximum and 0 would make the resistance calculation of /gdac divide by zero
+// 4095 is the DAC maximum and 0 would mean an infinite emulated resistance (see dacResistance)
 //-----------------------------------------------------------------------
 void WPalaSensor::setDacValue(int value, bool EEPROM /* = false*/)
 {
@@ -240,60 +247,66 @@ void WPalaSensor::fetchHaTemperatureHttp()
 }
 
 //------------------------------------------
-// Fetch CBox stove temperature via HTTP and update _stoveTemperature / _stoveTemperatureMillis
-void WPalaSensor::fetchCBoxTemperatureHttp()
+// Sends a command to a WPalaControl/ConnectionBox (e.g. GET%20TMPS) and reads the number given for key (e.g. T1).
+// httpCode (optional) gets the HTTP answer code
+bool WPalaSensor::cboxGet(uint32_t ip, const __FlashStringHelper *command, const __FlashStringHelper *key, float &value, int *httpCode /* = nullptr */)
 {
   WiFiClient client;
-
   HTTPClient http;
 
   // set timeOut
   http.setTimeout(5000);
 
-  // try to get current stove temperature info ----------------------
-  char cboxUrl[64];
-  IPAddress cboxIp(_ha.http.cboxIp);
-  snprintf_P(cboxUrl, sizeof(cboxUrl), PSTR("http://%d.%d.%d.%d/cgi-bin/sendmsg.lua?cmd=GET%%20TMPS"),
-             cboxIp[0], cboxIp[1], cboxIp[2], cboxIp[3]);
-  http.begin(client, cboxUrl);
+  String url(F("http://"));
+  url += IPAddress(ip).toString();
+  url += F("/cgi-bin/sendmsg.lua?cmd=");
+  url += command;
+  http.begin(client, url);
 
-  // send request
-  _stoveRequestResult = http.GET();
-  // if we get successfull HTTP answer
-  if (_stoveRequestResult == 200)
+  bool found = false;
+  int code = http.GET();
+  if (httpCode)
+    *httpCode = code;
+
+  // if we get successfull HTTP answer and find the key in it
+  String quotedKey('"');
+  quotedKey += key;
+  quotedKey += '"';
+  if (code == 200 && http.getStreamPtr()->find(quotedKey.c_str()))
   {
-    WiFiClient *stream = http.getStreamPtr();
+    char payload[8];
+    // read until the comma into payload variable
+    int nb = http.getStreamPtr()->readBytesUntil(',', payload, sizeof(payload) - 1);
+    payload[nb] = 0; // end payload char[]
 
-    // if we found T1 in answer
-    if (stream->find("\"T1\""))
+    // look for start position of the value
+    uint8_t pos = 0;
+    while (pos < nb && (payload[pos] == ' ' || payload[pos] == ':' || payload[pos] == '\t'))
+      pos++;
+
+    // convert to float: correct if at least one character was parsed
+    char *endPtr;
+    float parsed = strtof(payload + pos, &endPtr);
+    if (endPtr != payload + pos)
     {
-      char payload[8];
-      // read until the comma into payload variable
-      int nb = stream->readBytesUntil(',', payload, sizeof(payload) - 1);
-      payload[nb] = 0; // end payload char[]
-      // if we readed some bytes
-      if (nb)
-      {
-        // look for start position of T1 value
-        uint8_t posTRW = 0;
-        while ((payload[posTRW] == ' ' || payload[posTRW] == ':' || payload[posTRW] == '\t') && posTRW < nb)
-          posTRW++;
-
-        // convert to float
-        char *endPtr;
-        float stoveTemperature = strtof(payload + posTRW, &endPtr);
-
-        // if we got a correct value (at least one character was parsed)
-        if (endPtr != payload + posTRW)
-        {
-          // place it in global _stoveTemperature and store millis
-          _stoveTemperature = stoveTemperature;
-          _stoveTemperatureMillis = millis();
-        }
-      }
+      value = parsed;
+      found = true;
     }
   }
   http.end();
+  return found;
+}
+
+//------------------------------------------
+// Fetch CBox stove temperature via HTTP and update _stoveTemperature / _stoveTemperatureMillis
+void WPalaSensor::fetchCBoxTemperatureHttp()
+{
+  float stoveTemperature;
+  if (cboxGet(_ha.http.cboxIp, F("GET%20TMPS"), F("T1"), stoveTemperature, &_stoveRequestResult))
+  {
+    _stoveTemperature = stoveTemperature;
+    _stoveTemperatureMillis = millis();
+  }
 }
 
 //-----------------------------------------------------------------------
@@ -424,28 +437,6 @@ void WPalaSensor::refresh()
 }
 
 //------------------------------------------
-// Calibration request from the calibration panel: pause the refresh (again) for CALIBRATION_MAX_MS
-void WPalaSensor::startCalibration()
-{
-  if (!_calibrating)
-    LOG_SERIAL_PRINTLN(F("Calibration started"));
-  _calibrating = true;
-  _calibrationMillis = millis();
-}
-
-//------------------------------------------
-// End of calibration: the next refresh pushes the real temperature again.
-// Stove feedback received during the calibration was about the calibration value: the first refresh doesn't use it for the correction
-void WPalaSensor::stopCalibration()
-{
-  if (!_calibrating)
-    return;
-  LOG_SERIAL_PRINTLN(F("Calibration ended"));
-  _calibrating = false;
-  _firstRefreshTick = true;
-}
-
-//------------------------------------------
 // Broadcast current MQTT connection state via SSE (used as connected and disconnected callback)
 void WPalaSensor::broadcastMqttStatus()
 {
@@ -557,6 +548,27 @@ void WPalaSensor::mqttAddHassEntities(HassDevice &hassDevice)
                             "}"));
     hassDevice.addEntity(json, F("binary_sensor"), F("TempFallback"));
   }
+
+  //
+  // Calibration sensor: automatic calibration running or failed, otherwise whether the coefficients come from a calibration
+  // (built field by field: the template's quotes need no escaping)
+  //
+  json.clear();
+  json[F("default_entity_id")] = F("sensor." CUSTOM_APP_MODEL "_calibration");
+  json[F("entity_category")] = F("diagnostic");
+  json[F("icon")] = F("mdi:thermometer-check");
+  json[F("name")] = F("Calibration");
+  json[F("object_id")] = F(CUSTOM_APP_MODEL "_calibration");
+  json[F("state_topic")] = F("~/App");
+  json[F("value_template")] = F("{% set a = value_json.autocal | default(0) | int %}"
+                                "{% set f = {1:'the WPalaControl/ConnectionBox stopped answering',2:'the stove was turned on',"
+                                "3:'the stove temperature did not follow',4:'the stove temperature was more than 5 degrees off',"
+                                "5:'the stove temperature did not settle',6:'unusable measurements',"
+                                "8:'settings saved during the calibration',9:'DAC not connected'} %}"
+                                "{% if a == 1 %}Running · {{ value_json.autocalpoint }} of 7"
+                                "{% elif a == 3 and value_json.autocalfail | int != 7 %}Failed: {{ f.get(value_json.autocalfail | int, 'stopped') }}"
+                                "{% else %}{{ {1:'Calibrated (automatic)',2:'Calibrated (manual)',3:'Typed in'}.get(value_json.shsrc | int, 'Not calibrated') }}{% endif %}");
+  hassDevice.addEntity(json, F("sensor"), F("Calibration"));
 }
 
 //------------------------------------------
@@ -565,9 +577,12 @@ void WPalaSensor::setConfigDefaultValues()
 {
   _refreshPeriod = 30;
 
-  _shA = 0.0010418107149703;
-  _shB = 0.0002249955839098;
-  _shC = 0.0000003246246447;
+  _shA = SH_DEFAULT_A;
+  _shB = SH_DEFAULT_B;
+  _shC = SH_DEFAULT_C;
+  _shOrigin.source = ShSource::Default;
+  _shOrigin.pointCount = 0;
+  _shOrigin.time = 0;
 
   _ha.protocol = HaProtocol::Disabled;
   _ha.temperatureTimeout = 300;
@@ -602,9 +617,52 @@ bool WPalaSensor::parseConfigJSON(JsonVariant json, bool fromWebPage /* = false 
 {
   parseField(json[F("rp")], _refreshPeriod);
 
+  double shA = _shA, shB = _shB, shC = _shC;
   parseField(json[F("sha")], _shA);
   parseField(json[F("shb")], _shB);
   parseField(json[F("shc")], _shC);
+  // where the coefficients come from: decided by the module, only read back from the saved file or a backup
+  if (!fromWebPage)
+  {
+    parseField(json[F("shsrc")], _shOrigin.source);
+    parseField(json[F("shpts")], _shOrigin.pointCount);
+    parseField(json[F("shtime")], _shOrigin.time);
+
+    // saved before the origin existed (firmware update, old backup): default values, or values set with an earlier firmware
+    if (!json[F("shsrc")].is<JsonVariant>() && (json[F("sha")].is<JsonVariant>() || json[F("shb")].is<JsonVariant>() || json[F("shc")].is<JsonVariant>()))
+    {
+      auto same = [](double value, double reference)
+      { return fabs(value - reference) <= 1e-9 * fabs(reference); };
+      bool defaults = same(_shA, SH_DEFAULT_A) && same(_shB, SH_DEFAULT_B) && same(_shC, SH_DEFAULT_C);
+      _shOrigin.source = defaults ? ShSource::Default : ShSource::Earlier;
+      _shOrigin.pointCount = 0;
+      _shOrigin.time = 0;
+    }
+  }
+
+  // Settings page: its Save sends the coefficients too, whatever was changed, rounded to the 16 decimals it shows.
+  // A coefficient counts as typed only if it differs by more than that rounding (up to 0.5e-16; changing the 16th
+  // decimal is 1e-16): otherwise a calibration would turn into "Typed in" at the next Save of any setting
+  auto typed = [](double value, double previous)
+  { return fabs(value - previous) > 0.75e-16; };
+  if (fromWebPage && !typed(_shA, shA) && !typed(_shB, shB) && !typed(_shC, shC))
+  {
+    // not typed: the coefficients stay as they were, with their full precision
+    _shA = shA;
+    _shB = shB;
+    _shC = shC;
+  }
+  else if (fromWebPage)
+  {
+    // typed: they come from the user, and the correction was for the previous ones
+    _shOrigin.source = ShSource::Typed;
+    _shOrigin.pointCount = 0;
+    _shOrigin.time = nowEpoch();
+    _stoveDelta = 0;
+    // an earlier automatic calibration's result no longer applies (one in progress is ended by appInit: settings saved)
+    if (_autoCal.state != AutoCalState::Running)
+      _autoCal.state = AutoCalState::Idle;
+  }
 
   // Home Automation common
   parseField(json[F("haproto")], _ha.protocol);
@@ -728,6 +786,9 @@ void WPalaSensor::fillConfigJSON(JsonVariant json, bool forSaveFile /* = false *
   json[F("sha")] = serialized(String(_shA, 16));
   json[F("shb")] = serialized(String(_shB, 16));
   json[F("shc")] = serialized(String(_shC, 16));
+  json[F("shsrc")] = static_cast<uint8_t>(_shOrigin.source);
+  json[F("shpts")] = _shOrigin.pointCount;
+  json[F("shtime")] = _shOrigin.time;
 
   // Home Automation common
   json[F("haproto")] = static_cast<uint8_t>(_ha.protocol);
@@ -829,13 +890,31 @@ void WPalaSensor::fillStatusJSON(JsonVariant json)
   }
   json[F("calibration")] = calibrationLeft;
 
-  // temperature the stove receives during the calibration: from the DAC value (also after −/+ steps),
+  // where the coefficients come from (0 default, 1 automatic, 2 manual, 3 typed in, 4 earlier firmware): Home Assistant Calibration sensor
+  json[F("shsrc")] = static_cast<uint8_t>(_shOrigin.source);
+
+  // automatic calibration (0 none, 1 running, 2 done, 3 failed): its progress, then its result until restart
+  if (_autoCal.state != AutoCalState::Idle)
+  {
+    json[F("autocal")] = static_cast<uint8_t>(_autoCal.state);
+    if (_autoCal.state == AutoCalState::Running)
+    {
+      json[F("autocalpoint")] = _autoCal.point + 1;
+      json[F("autocaltarget")] = CAL_TARGETS[_autoCal.point];
+      json[F("autocalleft")] = autoCalSecondsLeft();
+    }
+    else
+    {
+      json[F("autocalago")] = (millis() - _autoCal.endMillis) / 1000;
+      if (_autoCal.state == AutoCalState::Failed)
+        json[F("autocalfail")] = static_cast<uint8_t>(_autoCal.failure);
+    }
+  }
+
+  // temperature the stove receives during the calibration: from the DAC value,
   // with the current Steinhart-Hart coefficients (none without DAC)
   if (calibrationLeft && _dac.getValue())
-  {
-    double lnR = log((10400.0 * 4096 / _dac.getValue()) - 8200); // emulated thermistor resistance (> 2 kΩ, DAC value ≤ 4095)
-    json[F("calibrationtemp")] = dtostrf(1 / (_shA + _shB * lnR + _shC * lnR * lnR * lnR) - 273.15, 0, 2, buf);
-  }
+    json[F("calibrationtemp")] = dtostrf(shTemperature(_shA, _shB, _shC, dacResistance()), 0, 2, buf);
 }
 
 //------------------------------------------
@@ -863,7 +942,9 @@ bool WPalaSensor::appInit(bool reInit /* = false */)
   _stoveTemperatureMillis = millis() - (1000 * _refreshPeriod); // delta is kept but will evolve only if a new value is received
   _stoveRequestResult = 0;
 
-  // end any calibration pause: after saving, the new configuration must apply
+  // after the settings page's Save (reInit), a calibration in progress ends: the new configuration must apply
+  if (reInit)
+    endAutoCalibration(AutoCalFailure::SettingsSaved);
   stopCalibration();
 
   // flag to force refresh to see immediate result (init and reinit)
@@ -882,102 +963,21 @@ bool WPalaSensor::appInit(bool reInit /* = false */)
 // code to register web request answer to the web server
 void WPalaSensor::appInitWebServer(WebServer &server)
 {
-  // GetDAC
-  server.on(F("/gdac"), HTTP_GET,
+  // Calibration actions (settings page)
+  server.on(F("/scal"), HTTP_POST,
             [this, &server]()
-            {
-              // 0 when the DAC could not be read at startup (e.g. not connected): no resistance to compute
-              if (!_dac.getValue())
-              {
-                server.send(500, F("text/html"), F("DAC not available"));
-                return;
-              }
+            { handleScal(server); });
 
-              String dpJSON('{');
-              dpJSON = dpJSON + F("\"res\":") + (((10400 * 4096) / _dac.getValue()) - 8200);
-#if DEVELOPPER_MODE
-              dpJSON = dpJSON + F(",\"dac\":") + _dac.getValue();
-#endif
-              dpJSON += '}';
-
-              server.sendHeader(F("Cache-Control"), F("no-cache"));
-              server.send(200, F("application/json"), dpJSON);
-            });
-
-  // SetDAC
-  server.on(F("/sdac"), HTTP_POST,
+  // Calibration state (settings page)
+  server.on(F("/gcal"), HTTP_GET,
             [this, &server]()
             {
               JsonDocument json;
-              DeserializationError error = deserializeJson(json, server.arg(F("plain")));
-
-              if (error)
-              {
-                server.send(400, F("text/html"), F("Malformed JSON"));
-                return;
-              }
-
-              JsonVariant jv;
-
-              // end of calibration (panel closed, page left...): back to the real temperature right away
-              if (json[F("end")].is<JsonVariant>() && _calibrating)
-              {
-                stopCalibration();
-                _needRefresh = true;
-              }
-
-              // look for temperature to apply
-              if ((jv = json[F("temperature")]).is<JsonVariant>())
-              {
-                // convert and set it
-                setDac(jv.as<float>());
-                // pause the refresh (time to look at the value on the stove)
-                startCalibration();
-              }
-
-              // look for increase of dac
-              if (json[F("up")].is<JsonVariant>())
-              {
-                // go one step up
-                setDacValue(_dac.getValue() + 1);
-                // pause the refresh (time to look at the value on the stove)
-                startCalibration();
-              }
-
-              // look for decrease of dac
-              if (json[F("down")].is<JsonVariant>())
-              {
-                // go one step down
-                setDacValue(_dac.getValue() - 1);
-                // pause the refresh (time to look at the value on the stove)
-                startCalibration();
-              }
-
-#if DEVELOPPER_MODE
-
-              // look for dac requested position
-              if ((jv = json[F("dac")]).is<JsonVariant>())
-              {
-                // convert and set it
-                setDacValue(jv.as<int>());
-                // pause the refresh (time to look at the value on the stove)
-                startCalibration();
-              }
-
-              // look for resistance to apply
-              if ((jv = json[F("resistance")]).is<JsonVariant>())
-              {
-                // convert resistance value and call right function
-                setDac(jv.as<int>());
-                // pause the refresh (time to look at the value on the stove)
-                startCalibration();
-              }
-#endif
-
-              server.send(200);
-
-              // show the calibration state (and the DAC value) on the status page
-              broadcastMqttStatus();
+              fillCalibrationJSON(json);
+              String payload;
+              serializeJson(json, payload);
+              server.sendHeader(F("Cache-Control"), F("no-cache"));
+              server.send(200, F("application/json"), payload);
             });
 
   // register EventSource
@@ -1002,6 +1002,8 @@ void WPalaSensor::appRun()
     // publish update information when requested and once a day
     _mqttUpdate.run(_mqttMan);
   }
+
+  runAutoCalibration();
 
   // calibration left unfinished (page closed...): back to the real temperature
   if (_calibrating && millis() - _calibrationMillis >= CALIBRATION_MAX_MS)
@@ -1030,4 +1032,7 @@ WPalaSensor::WPalaSensor() : Application(CustomApp), _ds18b20(ONEWIRE_BUS_PIN), 
 {
   // Init I2c for DAC
   Wire.begin();
+
+  for (CalPoint &point : _calPoints)
+    point = {0, NAN};
 }

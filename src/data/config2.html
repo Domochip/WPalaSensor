@@ -1,8 +1,60 @@
 <!-- one form (#f, saved as /sc2) in four cards: Output to the stove, Home Automation sensor, Stove feedback, MQTT -->
 <!-- settings of an unused protocol are in a disabled fieldset: not sent, so the firmware keeps their values -->
 <style>
-    .row3 { grid-template-columns: 1fr 1fr 1fr; }
-    .calib-btns { display: flex; gap: 6px; }
+    /* one line per coefficient: its letter, then the full value (16 decimals) */
+    .coef-grid { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 10px; }
+    .coef-grid label { font-weight: 600; font-size: 13px; color: var(--muted); }
+    /* calibration status on one line (Calibrated, Not calibrated or Typed in, then where the coefficients come from),
+       the coefficients folded under the Coefficients button */
+    .coef { padding: 10px 14px; border: 1px solid var(--line); border-radius: 11px; }
+    .coef-row { display: flex; align-items: center; gap: 12px; }
+    #coefRev .inner { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+    #coefSrc { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; color: var(--muted); }
+    #coefSrc .pill { font-size: 11.5px; }
+    .coef-h { font-size: 13px; font-weight: 600; }
+    /* how to calibrate: numbered steps in the help style */
+    .steps { margin: 0; padding-left: 20px; display: grid; gap: 3px; }
+    .steps b { color: var(--text); font-weight: 600; }
+    #coefRev .inner { padding-top: 10px; }
+    /* calibration method: two cards like the Chrono source choice of WPalaControl, the open one's content below */
+    .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: stretch; }
+    #calWrap.open .choices { margin-bottom: 12px; }
+    .choice { text-align: left; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 11px; padding: 12px 14px; cursor: pointer; display: grid; gap: 4px; align-content: start; }
+    .choice b { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .choice > span { font-size: 13px; color: var(--muted); }
+    .choice small { font-size: 12.5px; color: var(--muted); }
+    .choice .pill { font-size: 11.5px; }
+    .choice.on { border-color: var(--accent); background: var(--accent-soft); }
+    .choice:disabled { opacity: .45; cursor: not-allowed; }
+    .chev { margin-left: auto; color: var(--muted); transition: transform .2s; flex: none; }
+    [aria-expanded=true] .chev { transform: rotate(180deg); }
+    /* status of a closed method, while something is going on */
+    .choice .cstat { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--text); }
+    .cstat .pill { font-size: 11px; }
+    .choice-panel { border: 1px solid var(--accent); border-radius: 11px; padding: 14px 16px; display: grid; gap: 14px; }
+    @media (max-width: 600px) { .choices { grid-template-columns: 1fr; } }
+    /* automatic calibration */
+    .run-h { display: flex; align-items: center; gap: 12px; }
+    .run-h .txt { flex: 1; display: grid; gap: 2px; }
+    .run-h .txt b { font-weight: 600; }
+    .run-h .txt span { font-size: 13px; color: var(--muted); }
+    #runBlock { display: grid; gap: 12px; }
+    .live { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 13px; color: var(--muted); }
+    .live b { color: var(--text); font-family: var(--mono); font-weight: 600; }
+    .resline { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+    .ptable { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .ptable th { text-align: right; color: var(--muted); font-weight: 550; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+    .ptable td { text-align: right; padding: 4px 8px; font-family: var(--mono); }
+    .ptable th:first-child, .ptable td:first-child { text-align: left; }
+    .ptable tr.cur td { color: var(--muted); }
+    .ptable tr.todo td { opacity: .55; }
+    /* manual calibration */
+    .mrow-r { display: flex; align-items: center; gap: 6px; }
+    .mrow-r input { width: 84px; padding: 6px 8px; font-size: 13.5px; }
+    .mrow-r .cd { font-family: var(--mono); font-size: 13px; color: var(--muted); min-width: 44px; text-align: right; }
+    .pill.req { font-size: 11px; padding: 1px 7px; margin-left: 6px; vertical-align: 1px; }
+    .opt { font-size: 11.5px; color: var(--muted); font-weight: 500; margin-left: 6px; }
+    #mrows .txt .ok { font-weight: 600; }
 </style>
 
 <form id="f" class="stack">
@@ -16,54 +68,101 @@
             </div>
 
             <div class="field">
-                <label id="shLbl">Thermistor coefficients (Steinhart-Hart)</label>
-                <div class="row2 row3" role="group" aria-labelledby="shLbl">
-                    <input type="number" id="sha" name="sha" step="0.0000000000000001" title="Coeff A" aria-label="Coefficient A" placeholder="A" class="mono">
-                    <input type="number" id="shb" name="shb" step="0.0000000000000001" title="Coeff B" aria-label="Coefficient B" placeholder="B" class="mono">
-                    <input type="number" id="shc" name="shc" step="0.0000000000000001" title="Coeff C" aria-label="Coefficient C" placeholder="C" class="mono">
+                <label>Calibration</label>
+                <div class="help">WPalaSensor imitates the stove's temperature probe, and each stove reads it slightly differently. Calibrate once so that your stove reads the temperature sent.</div>
+                <div class="coef">
+                    <div class="coef-row">
+                        <span id="coefSrc"></span>
+                        <button type="button" class="btn sm ghost" id="coefEdit" aria-expanded="false" aria-controls="coefRev">Coefficients</button>
+                    </div>
+                    <div class="reveal" id="coefRev"><div><div class="inner fields">
+                        <div class="coef-h" id="shLbl">Steinhart-Hart coefficients</div>
+                        <div class="coef-grid" role="group" aria-labelledby="shLbl">
+                            <label for="sha">A</label>
+                            <input type="number" id="sha" name="sha" step="0.0000000000000001" aria-label="Coefficient A" class="mono">
+                            <label for="shb">B</label>
+                            <input type="number" id="shb" name="shb" step="0.0000000000000001" aria-label="Coefficient B" class="mono">
+                            <label for="shc">C</label>
+                            <input type="number" id="shc" name="shc" step="0.0000000000000001" aria-label="Coefficient C" class="mono">
+                        </div>
+                        <div class="help">Set by the calibration. Only needed to type known values back in; saved with Save, which also resets the correction to 0.</div>
+                    </div></div></div>
                 </div>
-                <div class="help">Calculated by the calibration below, to match the temperature shown by the stove.</div>
             </div>
+            <div id="calWrap">
+                <div class="choices">
+                    <button type="button" class="choice" id="cAuto" aria-expanded="false" aria-controls="autoPanel">
+                        <b>Automatic <span class="pill ok">Recommended</span><svg class="chev" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></b>
+                        <span>Reads the stove temperature from a WPalaControl/ConnectionBox.</span>
+                        <small>About 11 min · stove off</small>
+                        <span class="cstat" id="cAutoStat" hidden></span>
+                    </button>
+                    <button type="button" class="choice" id="cMan" aria-expanded="false" aria-controls="manPanel">
+                        <b>Manual<svg class="chev" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></b>
+                        <span>You type the temperature the stove displays.</span>
+                        <small id="cManMeta">5 to 11 min · at the stove</small>
+                    </button>
+                </div>
 
-            <div class="actions-list">
-                <div>
-                    <div class="txt"><b>Calibration</b><span>Simulate 10°, 20° and 30° and adjust each one until the stove displays it, then calculate the coefficients.</span></div>
-                    <button type="button" class="btn" id="calibButton">Calibrate</button>
+                <div class="choice-panel" id="autoPanel" hidden>
+                    <ol class="help steps">
+                        <li>Turn the stove off, with no chrono or timer that could turn it on.</li>
+                        <li>Click <b>Auto calibrate</b>: WPalaSensor sends 7 temperatures one after the other and reads what the stove measures.</li>
+                        <li>About 11 min later, the coefficients are saved. You can leave this page meanwhile.</li>
+                    </ol>
+                    <div class="field" id="ipField" hidden>
+                        <label for="autoip">WPalaControl/ConnectionBox IP</label>
+                        <input type="text" id="autoip" class="mono" pattern="((^|\.)((25[0-5])|(2[0-4]\d)|(1\d\d)|([1-9]?\d))){4}$">
+                        <div class="help">For this calibration only, not saved.</div>
+                    </div>
+                    <div class="actions-list" id="aStart">
+                        <div>
+                            <div class="txt"><b>Start</b><span id="aInfo"></span><span class="err" id="aErr" hidden></span></div>
+                            <button type="button" class="btn primary sm" id="autoBtn">Auto calibrate</button>
+                        </div>
+                    </div>
+                    <div id="runBlock" hidden>
+                        <div class="run-h">
+                            <div class="txt"><b id="runTitle"></b><span id="runSub"></span></div>
+                            <button type="button" class="btn sm" id="abortBtn">Abort</button>
+                        </div>
+                        <div class="progress"><div class="bar"><i id="runBar"></i></div>
+                            <div class="lbl"><span id="runPct"></span><span id="runLeft"></span></div></div>
+                        <div class="live">
+                            <span>Sent <b id="liveSent">-</b></span>
+                            <span>Stove T1 <b id="liveT1">-</b></span>
+                            <span>Read from <b id="liveIp">-</b></span>
+                        </div>
+                    </div>
+                    <div class="resline" id="aRes" hidden><span class="pill" id="aPill"></span><span id="aResText"></span></div>
+                    <table class="ptable" id="aTable" hidden>
+                        <thead><tr><th>Target</th><th>Stove measured</th><th>Error before</th><th>Error now</th></tr></thead>
+                        <tbody id="aBody"></tbody>
+                    </table>
+                </div>
+
+                <div class="choice-panel" id="manPanel" hidden>
+                    <div class="help">
+                        <ol class="steps">
+                            <li>Click <b>Set</b> next to a temperature: it's sent to the stove.</li>
+                            <li>Wait until the stove display stops changing (the countdown shows the usual time).</li>
+                            <li>Type the temperature the stove displays, then <b>OK</b>.</li>
+                        </ol>
+                        <p style="margin:6px 0 0">Do at least 10°, 20° and 30°, then <b>Calculate and save</b>. Meanwhile the stove receives these temperatures instead of the room temperature.</p>
+                    </div>
+                    <div class="actions-list" id="mrows"></div>
+                    <div class="actions-list">
+                        <div>
+                            <div class="txt"><b>Calculate and save</b><span id="mcalcInfo"></span><span class="err" id="mcalcErr" hidden></span></div>
+                            <button type="button" class="btn primary sm" id="mcalc">Calculate and save</button>
+                        </div>
+                    </div>
+                    <div id="mResult" hidden>
+                        <div class="resline" style="margin:4px 0 8px"><span class="pill ok">Saved</span><span id="mResText"></span></div>
+                        <table class="ptable"><thead><tr><th>Target</th><th>Stove displayed</th><th>Error before</th><th>Error now</th></tr></thead><tbody id="mBody"></tbody></table>
+                    </div>
                 </div>
             </div>
-            <div class="reveal" id="calibReveal"><div><div class="inner fields">
-                <div class="help">While calibrating, the stove receives the calibration value instead of the real temperature: it goes back to the real temperature when this panel is closed, the page is left, the settings are saved, or 10 minutes after the last button press.</div>
-                <div class="actions-list">
-                    <div>
-                        <div class="txt"><b>Step 1: 10°</b><span>Adjust until the stove displays 10.0° <span id="set10res" aria-live="polite"></span></span></div>
-                        <span class="calib-btns">
-                            <button type="button" class="btn sm" id="set10">Set 10°</button>
-                            <button type="button" class="btn sm" id="set10d" title="Lower" aria-label="Lower the 10° step">−</button>
-                            <button type="button" class="btn sm" id="set10u" title="Raise" aria-label="Raise the 10° step">+</button>
-                        </span>
-                    </div>
-                    <div>
-                        <div class="txt"><b>Step 2: 20°</b><span>Adjust until the stove displays 20.0° <span id="set20res" aria-live="polite"></span></span></div>
-                        <span class="calib-btns">
-                            <button type="button" class="btn sm" id="set20">Set 20°</button>
-                            <button type="button" class="btn sm" id="set20d" title="Lower" aria-label="Lower the 20° step">−</button>
-                            <button type="button" class="btn sm" id="set20u" title="Raise" aria-label="Raise the 20° step">+</button>
-                        </span>
-                    </div>
-                    <div>
-                        <div class="txt"><b>Step 3: 30°</b><span>Adjust until the stove displays 30.0° <span id="set30res" aria-live="polite"></span></span></div>
-                        <span class="calib-btns">
-                            <button type="button" class="btn sm" id="set30">Set 30°</button>
-                            <button type="button" class="btn sm" id="set30d" title="Lower" aria-label="Lower the 30° step">−</button>
-                            <button type="button" class="btn sm" id="set30u" title="Raise" aria-label="Raise the 30° step">+</button>
-                        </span>
-                    </div>
-                    <div>
-                        <div class="txt"><b>Calculate</b><span>New coefficients A, B and C from the three steps <span id="calcres" aria-live="polite"></span></span></div>
-                        <button type="button" class="btn sm primary" id="calc">Calculate</button>
-                    </div>
-                </div>
-            </div></div></div>
         </div>
     </div>
 
@@ -282,99 +381,349 @@
 
     // -- Calibration --------------------------------------------------------------
 
-    // true once a calibration value was sent: the device then keeps it until the calibration is ended
-    let calibrating = false;
+    const targets = [10, 14, 17, 20, 23, 26, 30];
+    const required = [10, 20, 30];
+    const form = $('#f', root);
+    const ipPattern = /^((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.|$)){4}$/;
+    const fmtDeg = (v, d = 1) => v == null ? '-' : (+v).toFixed(d) + '°';
+    const fmtErr = v => (v > 0 ? '+' : '') + (+v).toFixed(2);
+    const fmtDate = t => t ? new Date(t * 1000).toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
 
-    // ends the calibration on the device (back to the real temperature), when a calibration value was sent
-    function endCalibration() {
-        if (!calibrating) return;
-        calibrating = false;
-        post("/sdac", '{"end":1}', null, null);
+    // -- coefficients: one line with their source, the fields under Edit
+    let coefTyped = false; // changed in the fields, saved with Save
+    let coefInfo = { shsrc: 0 };
+    function coefShow() {
+        const { shsrc, shpts, shtime } = coefInfo;
+        const calibrated = !coefTyped && (shsrc == 1 || shsrc == 2);
+        const [pill, kind] = calibrated ? ['Calibrated', 'ok'] : coefTyped || shsrc == 3 ? ['Typed in', ''] : ['Not calibrated', 'warn'];
+        const parts = coefTyped ? ['saved with Save']
+            : calibrated ? [shsrc == 1 ? 'Automatic calibration' : 'Manual calibration', fmtDate(shtime), shpts + ' temperatures']
+            : shsrc == 3 ? [fmtDate(shtime)]
+            : shsrc == 4 ? ['Set with an earlier firmware']
+            : ['Default values'];
+        const status = Object.assign(document.createElement('span'), { className: 'pill ' + kind, textContent: pill });
+        const text = Object.assign(document.createElement('span'), { textContent: parts.filter(Boolean).join(' · ') });
+        $('#coefSrc', root).replaceChildren(status, text);
     }
-
-    $('#calibButton', root).addEventListener('click', function () {
-        const open = $('#calibReveal', root).classList.toggle('open');
-        this.textContent = open ? 'Close' : 'Calibrate';
-        if (!open) endCalibration();
+    // coefficients shown in plain decimals like the settings file (0.0000000207299910, not 2.0729991e-8)
+    function coefFill(data) {
+        ['sha', 'shb', 'shc'].forEach(name => {
+            if (data[name] != null) form.elements[name].value = (+data[name]).toFixed(16);
+        });
+    }
+    // coefficients saved by a calibration: shown without being a change to save
+    function coefSet(data) {
+        coefFill(data);
+        coefInfo = data;
+        coefTyped = false;
+        coefShow();
+    }
+    ['sha', 'shb', 'shc'].forEach(name => form.elements[name].addEventListener('input', () => { coefTyped = true; coefShow(); }));
+    $('#coefEdit', root).addEventListener('click', function () {
+        const open = $('#coefRev', root).classList.toggle('open');
+        this.textContent = open ? 'Close' : 'Coefficients';
+        this.setAttribute('aria-expanded', open);
     });
 
-    // tab or browser closed: best effort (the device also ends it by itself after 10 minutes)
+    // -- method cards: clicking one opens or closes its content
+    let mode = '';   // 'auto', 'man' or '' (none open)
+    let cal = null;  // last /gcal answer
+    // last automatic calibration (state 0 none, 1 running, 2 done, 3 failed): one aborted with Abort is not shown, the user knows
+    const autoRun = () => cal?.auto?.state === 3 && cal.auto.failure === 7 ? { state: 0 } : cal?.auto || { state: 0 };
+    const autoState = () => autoRun().state;
+    const failures = {
+        1: 'The WPalaControl/ConnectionBox stopped answering',
+        2: 'The stove was turned on',
+        3: 'The stove temperature doesn\'t follow the temperature sent: check that WPalaSensor is connected to the stove',
+        4: 'The stove temperature is more than 5° from the temperature sent',
+        5: 'The stove temperature didn\'t settle within 3 minutes',
+        6: 'The measured temperatures don\'t give usable coefficients',
+        8: 'The settings were saved during the calibration',
+        9: 'DAC not connected',
+    };
+    const minLeft = () => Math.max(1, Math.round((cal?.auto?.left ?? 0) / 60));
+
+    function setMode(newMode) {
+        if (mode === 'man' && newMode !== 'man') endManual();
+        mode = newMode;
+        render();
+        // the Stove feedback may have been saved since: the IP to use is read again
+        if (mode === 'auto') loadCal();
+    }
+    // the calibration fields (stove value, IP) are not settings: their changes don't show the save bar
+    ['input', 'change'].forEach(type => $('#calWrap', root).addEventListener(type, e => e.stopPropagation()));
+    $('#cAuto', root).addEventListener('click', () => setMode(mode === 'auto' ? '' : 'auto'));
+    $('#cMan', root).addEventListener('click', () => setMode(mode === 'man' ? '' : 'man'));
+
+    function render() {
+        const running = autoState() === 1;
+        if (running && mode === 'man') mode = '';
+        $('#calWrap', root).classList.toggle('open', !!mode);
+        [['auto', '#cAuto', '#autoPanel'], ['man', '#cMan', '#manPanel']].forEach(([m, card, panel]) => {
+            $(card, root).classList.toggle('on', mode === m);
+            $(card, root).setAttribute('aria-expanded', mode === m);
+            $(panel, root).hidden = mode !== m;
+        });
+        $('#cMan', root).disabled = running;
+        $('#cManMeta', root).textContent = running ? 'Not available during the automatic calibration' : '5 to 11 min · at the stove';
+
+        // status of the closed Automatic card, while something is going on (closing Manual ends it)
+        const a = autoRun();
+        const autoStat = mode === 'auto' ? ''
+            : running ? `<span class="pill warn">Running</span> ${a.point + 1} of 7 · about ${minLeft()} min left`
+            : autoState() === 3 ? `<span class="pill err">Aborted</span> ${failures[a.failure] || ''}` : '';
+        $('#cAutoStat', root).innerHTML = autoStat;
+        $('#cAutoStat', root).hidden = !autoStat;
+
+        renderAuto();
+    }
+
+    // -- automatic calibration
+    function renderAuto() {
+        const a = autoRun();
+        const running = a.state === 1;
+        const cboxIp = cal?.cboxip || '';
+        $('#ipField', root).hidden = running || !!cboxIp || !cal;
+        $('#aStart', root).hidden = running;
+        $('#autoBtn', root).textContent = a.state >= 2 ? 'Run again' : 'Auto calibrate';
+        if (!$('#autoBtn', root).disabled)
+            $('#aInfo', root).textContent = '7 temperatures' + (cboxIp ? ` · read from ${cboxIp}` : '');
+        $('#runBlock', root).hidden = !running;
+        if (running) {
+            const target = targets[a.point];
+            const pct = Math.min(99, Math.round((a.point + Math.min(a.elapsed / 90, .95)) / 7 * 100));
+            $('#runTitle', root).textContent = `Temperature ${a.point + 1} of 7 · ${fmtDeg(target)}`;
+            $('#runSub', root).textContent = a.elapsed < 60 ? 'Waiting for the stove temperature to change' : 'Waiting for a stable stove temperature';
+            $('#runBar', root).style.width = pct + '%';
+            $('#runPct', root).textContent = pct + ' %';
+            $('#runLeft', root).textContent = `About ${minLeft()} min left`;
+            $('#liveSent', root).textContent = fmtDeg(target);
+            $('#liveT1', root).textContent = fmtDeg(a.t1);
+            $('#liveIp', root).textContent = a.ip;
+        }
+        $('#aRes', root).hidden = a.state < 2;
+        if (a.state >= 2) {
+            const done = a.state === 2;
+            $('#aPill', root).className = 'pill ' + (done ? 'ok' : 'err');
+            $('#aPill', root).textContent = done ? 'Saved' : 'Aborted';
+            $('#aResText', root).innerHTML = done
+                ? '<b>Calibration done</b> · coefficients saved, correction reset to 0'
+                : `${failures[a.failure] || 'Aborted'} at ${fmtDeg(targets[a.point])}. Nothing was changed.`;
+        }
+
+        // points: the measured ones while running, the result once done
+        // (measured: the stove temperature averaged while it held, so to the hundredth)
+        let rows = '';
+        if (running) {
+            const sent = Object.fromEntries((cal.points || []).map(p => [p[0], p]));
+            rows = targets.map((t, i) => {
+                const p = sent[t];
+                if (i < a.point && p && p[1] != null) return `<tr><td>${fmtDeg(t)}</td><td>${fmtDeg(p[1], 2)}</td><td>${fmtErr(p[1] - t)}</td><td>-</td></tr>`;
+                if (i === a.point) return `<tr class="cur"><td>${fmtDeg(t)}</td><td>measuring…</td><td></td><td></td></tr>`;
+                return `<tr class="todo"><td>${fmtDeg(t)}</td><td>-</td><td></td><td></td></tr>`;
+            }).join('');
+        } else if (a.state === 2 && cal.result?.kind === 1)
+            rows = cal.result.rows.map(r => `<tr><td>${fmtDeg(r[0])}</td><td>${fmtDeg(r[1], 2)}</td><td>${fmtErr(r[2])}</td><td>${fmtErr(r[3])}</td></tr>`).join('');
+        $('#aBody', root).innerHTML = rows;
+        $('#aTable', root).hidden = !rows;
+    }
+
+    // calibration state from the module, polled while the automatic calibration runs
+    let pollTimer = null;
+    let unloaded = false;
+    function loadCal(afterLoad) {
+        clearTimeout(pollTimer);
+        getJSON('/gcal', data => {
+            if (unloaded) return;
+            const wasRunning = autoState() === 1;
+            cal = data;
+            // finished while this page was open: show the saved coefficients, and say so wherever the user is on the page
+            if (wasRunning && autoState() === 2) {
+                coefSet(data);
+                toast('Automatic calibration saved: coefficients updated, correction reset to 0');
+            } else if (wasRunning && autoState() === 3) {
+                const reason = failures[cal.auto.failure] || 'stopped';
+                // lower case, unless the reason starts with an acronym (DAC)
+                toast('Automatic calibration aborted: ' + (/^.[a-z]/.test(reason) ? reason[0].toLowerCase() + reason.slice(1) : reason), true);
+            }
+            afterLoad?.(data);
+            render();
+            if (autoState() === 1) pollTimer = setTimeout(() => loadCal(), 2000);
+        }, () => {
+            if (!unloaded) pollTimer = setTimeout(() => loadCal(), 5000);
+        });
+    }
+
+    $('#autoip', root).addEventListener('input', () => $('#aErr', root).hidden = true);
+    $('#autoBtn', root).addEventListener('click', async function () {
+        const error = $('#aErr', root);
+        error.hidden = true;
+        const payload = { auto: 1 };
+        if (!cal?.cboxip) {
+            const ip = $('#autoip', root).value.trim();
+            if (!ipPattern.test(ip)) {
+                error.textContent = ' · Enter the WPalaControl/ConnectionBox IP';
+                error.hidden = false;
+                return;
+            }
+            payload.ip = ip;
+        }
+        // the stove receives 10° to 30° for up to 20 min (7 temperatures, 3 min at most each): it must not light meanwhile
+        const body = html(`<div style="display:grid;gap:10px">
+            <div>The stove must be off and stay off for the next 20 minutes: WPalaSensor sends it temperatures from 10° to 30°.</div>
+            <div>Make sure no chrono program or timer will turn it on.</div>
+        </div>`);
+        if (!await confirmDialog({ title: 'Before starting', body, confirmLabel: 'Start', focusCancel: true })) return;
+        this.disabled = true;
+        $('#aInfo', root).textContent = 'Checking the WPalaControl/ConnectionBox and the stove...';
+        post('/scal', JSON.stringify(payload), () => {
+            this.disabled = false;
+            loadCal();
+        }, response => {
+            this.disabled = false;
+            renderAuto();
+            error.textContent = ' · Not started: ' + (response || 'no answer');
+            error.hidden = false;
+        }, 30000);
+    });
+    $('#abortBtn', root).addEventListener('click', () => post('/scal', '{"end":1}', () => loadCal(), () => loadCal()));
+
+    // -- manual calibration: the module keeps the points, the page shows them
+    const mPoints = {};      // target -> temperature displayed by the stove
+    let mActive = null;      // point being measured (sent to the stove)
+    let mEnd = 0;            // end of its countdown (ms)
+    let mTimer = null;
+    let calibrating = false; // a value was sent: the module keeps it until the calibration is ended
+    const fmtCd = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+    // ends the manual calibration on the device (back to the real temperature), when a value was sent
+    function endManual() {
+        clearInterval(mTimer);
+        mActive = null;
+        for (const t in mPoints) delete mPoints[t];
+        if (calibrating) post('/scal', '{"end":1}', null, null);
+        calibrating = false;
+        if (!unloaded) renderManual();
+    }
+
+    function renderManual() {
+        const left = Math.max(0, Math.ceil((mEnd - Date.now()) / 1000));
+        $('#mrows', root).innerHTML = targets.map(t => {
+            const done = mPoints[t] !== undefined, active = mActive === t;
+            let info = done ? `<span class="ok">✓</span> Stove displayed ${fmtDeg(mPoints[t])}` : 'Not measured';
+            if (active) info = left > 0 ? 'Settling: type the value when the stove display stops changing (usually by the end of the countdown)' : 'Type the temperature the stove displays now';
+            const right = active
+                ? `<span class="cd">${left > 0 ? fmtCd(left) : ''}</span><input type="number" step="0.1" class="mono" id="mval" aria-label="Temperature displayed by the stove"><button type="button" class="btn sm primary" id="mok">OK</button>`
+                : `<button type="button" class="btn sm" data-set="${t}">${done ? 'Measure again' : 'Set ' + t + '°'}</button>`;
+            return `<div><div class="txt"><b>${t}°${required.includes(t) ? '<span class="pill warn req">Required</span>' : '<span class="opt">optional</span>'}</b><span id="mi${t}">${info}</span><span class="err" id="me${t}" hidden></span></div><span class="mrow-r">${right}</span></div>`;
+        }).join('');
+        const n = Object.keys(mPoints).length, missing = required.filter(t => mPoints[t] === undefined);
+        $('#mcalcInfo', root).textContent = missing.length ? `Needs ${missing.map(t => t + '°').join(', ')} · ${n} of 7 measured` : `${n} of 7 measured · saves the coefficients and resets the correction to 0`;
+        $('#mcalc', root).disabled = missing.length > 0;
+        root.querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => mSet(+b.dataset.set)));
+        if (mActive !== null) {
+            $('#mok', root).addEventListener('click', mRecord);
+            $('#mval', root).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); mRecord(); } });
+            $('#mval', root).addEventListener('input', () => $('#me' + mActive, root).hidden = true);
+        }
+        render();
+    }
+
+    // sends the point to the stove, then counts down the usual settling time (the value can be typed before)
+    function mSet(t) {
+        const error = $('#me' + t, root);
+        post('/scal', JSON.stringify({ set: t }), () => {
+            calibrating = true;
+            clearInterval(mTimer);
+            delete mPoints[t];
+            mActive = t;
+            mEnd = Date.now() + 90000;
+            $('#mResult', root).hidden = true;
+            renderManual();
+            $('#mval', root).focus();
+            mTimer = setInterval(() => {
+                const left = Math.max(0, Math.ceil((mEnd - Date.now()) / 1000));
+                const cd = $('.mrow-r .cd', root);
+                if (cd) cd.textContent = left > 0 ? fmtCd(left) : '';
+                if (!left) {
+                    clearInterval(mTimer);
+                    const info = $('#mi' + mActive, root);
+                    if (info) info.textContent = 'Type the temperature the stove displays now';
+                }
+            }, 1000);
+        }, response => {
+            error.textContent = ' · ' + (response || 'Failed');
+            error.hidden = false;
+        });
+    }
+
+    function mRecord() {
+        const t = mActive, v = parseFloat($('#mval', root).value), error = $('#me' + t, root);
+        const fail = text => { error.textContent = ' · ' + text; error.hidden = false; };
+        if (isNaN(v)) return fail('Enter the temperature displayed, e.g. 16.6');
+        if (Math.abs(v - t) > 5) return fail(`${v.toFixed(1)}° is more than 5° from the ${t}° sent: check the value`);
+        post('/scal', JSON.stringify({ measured: t, stove: v }), () => {
+            clearInterval(mTimer);
+            mPoints[t] = Math.round(v * 10) / 10;
+            mActive = null;
+            renderManual();
+        }, response => fail(response || 'Failed'));
+    }
+
+    $('#mcalc', root).addEventListener('click', function () {
+        const error = $('#mcalcErr', root);
+        error.hidden = true;
+        this.disabled = true;
+        post('/scal', '{"fit":1}', () => {
+            // the module saved the coefficients and ended the calibration
+            calibrating = false;
+            clearInterval(mTimer);
+            mActive = null;
+            for (const t in mPoints) delete mPoints[t];
+            loadCal(data => {
+                coefSet(data);
+                const r = data.result;
+                if (!r || r.kind !== 2) return;
+                $('#mResText', root).innerHTML = '<b>Calibration done</b> · coefficients saved, correction reset to 0';
+                $('#mBody', root).innerHTML = r.rows.map(x => `<tr><td>${fmtDeg(x[0])}</td><td>${fmtDeg(x[1])}</td><td>${fmtErr(x[2])}</td><td>${fmtErr(x[3])}</td></tr>`).join('');
+                $('#mResult', root).hidden = false;
+                renderManual();
+            });
+        }, response => {
+            this.disabled = false;
+            error.textContent = ' · ' + (response || 'Failed');
+            error.hidden = false;
+        });
+    });
+
+    // tab or browser closed: best effort (the device also ends it by itself after 10 minutes).
+    // An automatic calibration goes on by itself
     const onPageHide = () => {
-        if (calibrating) navigator.sendBeacon('/sdac', '{"end":1}');
+        if (calibrating) navigator.sendBeacon('/scal', '{"end":1}');
         calibrating = false;
     };
     window.addEventListener('pagehide', onPageHide);
 
-    function getSteinhartHart(R1, T1, R2, T2, R3, T3) {
-        T1 = T1 + 273.15; T2 = T2 + 273.15; T3 = T3 + 273.15;
+    renderManual();
+    loadCal();
 
-        const L1 = Math.log(R1), L2 = Math.log(R2), L3 = Math.log(R3);
-        const Y1 = 1 / T1, Y2 = 1 / T2, Y3 = 1 / T3;
-
-        const Lambda2 = (Y2 - Y1) / (L2 - L1);
-        const Lambda3 = (Y3 - Y1) / (L3 - L1);
-
-        const C = ((Lambda3 - Lambda2) / (L3 - L2)) / (L1 + L2 + L3);
-        const B = Lambda2 - C * (L1 * L1 + L1 * L2 + L2 * L2);
-        const A = Y1 - (B + L1 * L1 * C) * L1;
-        return [A, B, C];
-    }
-
-    // thermistor resistance read back from the device at each calibration step, by step temperature (10, 20, 30)
-    const resistances = {};
-
-    // Calibration button: sets the DAC, then reads back the simulated resistance of the step at temperature.
-    // A failure is shown in the step's errorSelector span
-    function addClickListener(selector, payload, temperature, errorSelector) {
-        $(selector, root).addEventListener('click', function () {
-            const error = $(errorSelector, root);
-            error.textContent = '';
-            calibrating = true;
-            post("/sdac", payload, function () {
-                getJSON("/gdac", function (data) { resistances[temperature] = data.res; },
-                    function (response) { showError(error, response || 'reading thermistor value'); });
-            }, function (response) { showError(error, response); });
-        });
-    }
-
-    for (const temperature of [10, 20, 30]) {
-        addClickListener('#set' + temperature, `{"temperature":${temperature}}`, temperature, '#set' + temperature + 'res');
-        addClickListener('#set' + temperature + 'd', '{"down":1}', temperature, '#set' + temperature + 'res');
-        addClickListener('#set' + temperature + 'u', '{"up":1}', temperature, '#set' + temperature + 'res');
-    }
-
-    $('#calc', root).addEventListener('click', function () {
-        const result = $('#calcres', root);
-        result.textContent = '';
-
-        // each step must have been done: its thermistor resistance is read back from the device
-        const missing = [10, 20, 30]
-            .filter(temperature => !(resistances[temperature] > 0))
-            .map(temperature => temperature + '°');
-        if (missing.length) {
-            showError(result, 'set ' + missing.join(', ') + ' first');
-            return;
-        }
-
-        const coeffs = getSteinhartHart(resistances[10], 10.0, resistances[20], 20.0, resistances[30], 30.0);
-        // e.g. two identical resistances divide by zero: keep the current coefficients
-        if (!coeffs.every(Number.isFinite)) {
-            showError(result, 'resistances must all be different, adjust the steps again');
-            return;
-        }
-        // new coefficients: like a user change, they enable the save bar
-        ['#sha', '#shb', '#shc'].forEach((selector, i) => {
-            $(selector, root).value = Math.round(coeffs[i] * 10000000000000000) / 10000000000000000;
-            triggerEvent($(selector, root), 'input');
-        });
-        toast('New coefficients calculated: save to apply them');
+    configForm(root, id, {
+        afterLoad: (form, data) => {
+            coefFill(data);
+            coefInfo = data;
+            coefShow();
+        },
+        // typed coefficients saved: their source and date come from the module
+        afterSave: () => {
+            if (coefTyped) loadCal(coefSet);
+        },
     });
 
-    configForm(root, id);
-
-    // cleanup called by unloadPage() when leaving this page: end any calibration
+    // cleanup called by unloadPage() when leaving this page: end any manual calibration
     return function () {
         window.removeEventListener('pagehide', onPageHide);
-        endCalibration();
+        unloaded = true;
+        clearTimeout(pollTimer);
+        endManual();
     };
 </script>

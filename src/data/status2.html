@@ -53,6 +53,8 @@
     /* the correction rule, under the diagram (a text, not a tooltip: also for keyboard and touch) */
     .flow-note { margin: 12px 0 0; font-size: 12.5px; color: var(--muted); }
     .flow-note b { color: var(--text); font-weight: 600; }
+    /* why the last automatic calibration failed, until restart */
+    #autoNote { margin-top: 6px; }
 </style>
 
 <div class="card">
@@ -87,6 +89,7 @@
                 <div class="v"><span id="pushed">-</span><small>°C</small></div>
                 <div class="m" data-k="pushedtempage"></div>
                 <div class="m" id="calInfo" hidden></div>
+                <div class="m" id="autoNote" hidden></div>
                 <dl class="res">
                     <dt>Emulated thermistor</dt><dd id="res">-</dd>
                     <dt>DAC value</dt><dd data-k="dac">-</dd>
@@ -166,7 +169,7 @@
         $('#corr', root).textContent = fbOn && s.stovedelta !== undefined ? (delta > 0 ? '+' : '') + delta.toFixed(2) : '+0.00';
         $('#corrInfo', root).textContent = fbOn ? 'from feedback' : 'no feedback';
 
-        // output: temperature sent, emulated thermistor (same formula as /gdac)
+        // output: temperature sent, emulated thermistor (same formula as dacResistance in the firmware)
         // calibration in progress: the stove receives the calibration value (from the DAC, none without DAC) instead of the real temperature
         const calibrating = s.calibration > 0;
         $('#pushed', root).textContent = calibrating ? temp(s.calibrationtemp, 2) : temp(s.pushedtemp, 2);
@@ -175,7 +178,18 @@
         $('[data-k="pushedtempage"]', root).hidden = calibrating; // age of the real temperature sent
         if (calibrating) {
             const end = new Date(calibrationReceived + s.calibration * 1000);
-            $('#calInfo', root).textContent = 'Calibration value, real temperature back by ' + end.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            $('#calInfo', root).textContent = s.autocal === 1
+                ? `Automatic calibration · ${s.autocalpoint} of 7 · about ${Math.max(1, Math.round(s.autocalleft / 60))} min left`
+                : 'Calibration value, real temperature back by ' + end.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+
+        // last automatic calibration failed (kept until restart): why. Not shown once saved, nor when stopped with Abort (the user knows)
+        const autoNote = $('#autoNote', root);
+        const autoShown = s.autocal === 3 && s.autocalfail !== 7;
+        autoNote.hidden = !autoShown;
+        if (autoShown) {
+            const at = new Date(calibrationReceived - s.autocalago * 1000).toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+            autoNote.innerHTML = `<span class="err">✕</span> Automatic calibration aborted on ${at}: ${autoFailures[s.autocalfail] || 'stopped'}`;
         }
 
         // stove feedback
@@ -225,11 +239,25 @@
     const resizeObserver = new ResizeObserver(drawWires);
     resizeObserver.observe($('#flow', root));
 
-    let calibrationReceived = 0; // time (ms) the calibration time left was received
+    // why an automatic calibration stopped (autocalfail; 7, Abort, is not shown)
+    const autoFailures = {
+        1: 'the WPalaControl/ConnectionBox stopped answering',
+        2: 'the stove was turned on',
+        3: 'the stove temperature didn\'t follow the temperature sent',
+        4: 'the stove temperature was more than 5° from the temperature sent',
+        5: 'the stove temperature didn\'t settle',
+        6: 'the measured temperatures didn\'t give usable coefficients',
+        8: 'settings saved during the calibration',
+        9: 'DAC not connected',
+    };
+
+    let calibrationReceived = 0; // time (ms) the calibration time left (and the automatic calibration ages) were received
     function showStatus(data) {
         if (data.calibration !== undefined) calibrationReceived = Date.now();
         Object.assign(status, data);
-        if (!('calibrationtemp' in data)) delete status.calibrationtemp; // only sent during a calibration
+        // only sent during a calibration, or after an automatic calibration
+        for (const key of ['calibrationtemp', 'autocal', 'autocalpoint', 'autocaltarget', 'autocalleft', 'autocalago', 'autocalfail'])
+            if (!(key in data)) delete status[key];
         fillStatus(root, data, statusFormats);
         render();
     }
