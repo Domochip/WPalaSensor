@@ -2,11 +2,17 @@
 <!-- settings of an unused protocol are in a disabled fieldset: not sent, so the firmware keeps their values -->
 <style>
     .row3 { grid-template-columns: 1fr 1fr 1fr; }
-    /* coefficients: one line, the fields folded under Edit */
-    .coef { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 11px; }
-    .coef-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
-    .coef-t .mono { font-size: 13.5px; overflow-wrap: anywhere; }
-    .coef-t span:last-child { font-size: 12.5px; color: var(--muted); }
+    /* calibration status on one line (Calibrated, Not calibrated or Typed in, then where the coefficients come from),
+       the coefficients folded under the Coefficients button */
+    .coef { padding: 10px 14px; border: 1px solid var(--line); border-radius: 11px; }
+    .coef-row { display: flex; align-items: center; gap: 12px; }
+    #coefRev .inner { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+    #coefSrc { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; color: var(--muted); }
+    #coefSrc .pill { font-size: 11.5px; }
+    .coef-h { font-size: 13px; font-weight: 600; }
+    /* how to calibrate: numbered steps in the help style */
+    .steps { margin: 0; padding-left: 20px; display: grid; gap: 3px; }
+    .steps b { color: var(--text); font-weight: 600; }
     #coefRev .inner { padding-top: 10px; }
     /* calibration method: two cards like the Chrono source choice of WPalaControl, the open one's content below */
     .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: stretch; }
@@ -60,23 +66,23 @@
             </div>
 
             <div class="field">
-                <label id="shLbl">Thermistor coefficients (Steinhart-Hart)</label>
+                <label>Calibration</label>
+                <div class="help">WPalaSensor imitates the stove's temperature probe, and each stove reads it slightly differently. Calibrate once so that your stove reads the temperature sent.</div>
                 <div class="coef">
-                    <div class="coef-t"><span class="mono" id="coefLine">-</span><span id="coefSrc"></span></div>
-                    <button type="button" class="btn sm ghost" id="coefEdit" aria-expanded="false" aria-controls="coefRev">Edit</button>
-                </div>
-                <div class="reveal" id="coefRev"><div><div class="inner fields">
-                    <div class="row2 row3" role="group" aria-labelledby="shLbl">
-                        <input type="number" id="sha" name="sha" step="0.0000000000000001" title="Coeff A" aria-label="Coefficient A" placeholder="A" class="mono">
-                        <input type="number" id="shb" name="shb" step="0.0000000000000001" title="Coeff B" aria-label="Coefficient B" placeholder="B" class="mono">
-                        <input type="number" id="shc" name="shc" step="0.0000000000000001" title="Coeff C" aria-label="Coefficient C" placeholder="C" class="mono">
+                    <div class="coef-row">
+                        <span id="coefSrc"></span>
+                        <button type="button" class="btn sm ghost" id="coefEdit" aria-expanded="false" aria-controls="coefRev">Coefficients</button>
                     </div>
-                    <div class="help">Filled in by the calibration below: only needed to type known values back in. Saved with Save, which also resets the correction to 0.</div>
-                </div></div></div>
-            </div>
-
-            <div class="actions-list">
-                <div><div class="txt"><b>Calibration</b><span>Matches the coefficients to the temperature measured by the stove. Choose a method:</span></div></div>
+                    <div class="reveal" id="coefRev"><div><div class="inner fields">
+                        <div class="coef-h" id="shLbl">Steinhart-Hart coefficients</div>
+                        <div class="row2 row3" role="group" aria-labelledby="shLbl">
+                            <input type="number" id="sha" name="sha" step="0.0000000000000001" title="Coeff A" aria-label="Coefficient A" placeholder="A" class="mono">
+                            <input type="number" id="shb" name="shb" step="0.0000000000000001" title="Coeff B" aria-label="Coefficient B" placeholder="B" class="mono">
+                            <input type="number" id="shc" name="shc" step="0.0000000000000001" title="Coeff C" aria-label="Coefficient C" placeholder="C" class="mono">
+                        </div>
+                        <div class="help">Set by the calibration. Only needed to type known values back in; saved with Save, which also resets the correction to 0.</div>
+                    </div></div></div>
+                </div>
             </div>
             <div id="calWrap">
                 <div class="choices">
@@ -94,7 +100,11 @@
                 </div>
 
                 <div class="choice-panel" id="autoPanel" hidden>
-                    <div class="help">WPalaSensor sends 7 temperatures to the stove one after the other and reads what the stove measures for each. It then adjusts the coefficients above so that the stove reads the right temperature. You can leave this page while it runs.</div>
+                    <ol class="help steps">
+                        <li>Turn the stove off.</li>
+                        <li>Click <b>Auto calibrate</b>: WPalaSensor sends 7 temperatures one after the other and reads what the stove measures.</li>
+                        <li>About 11 min later, the coefficients are saved. You can leave this page meanwhile.</li>
+                    </ol>
                     <div class="field" id="ipField" hidden>
                         <label for="autoip">WPalaControl/ConnectionBox IP</label>
                         <input type="text" id="autoip" class="mono" pattern="((^|\.)((25[0-5])|(2[0-4]\d)|(1\d\d)|([1-9]?\d))){4}$">
@@ -127,7 +137,14 @@
                 </div>
 
                 <div class="choice-panel" id="manPanel" hidden>
-                    <div class="help">For each temperature: <b>Set</b> sends it to the stove; when the stove display stops changing (a countdown shows the usual time), type the temperature it displays. Meanwhile the stove receives these values instead of the real temperature.</div>
+                    <div class="help">
+                        <ol class="steps">
+                            <li>Click <b>Set</b> next to a temperature: it's sent to the stove.</li>
+                            <li>Wait until the stove display stops changing (the countdown shows the usual time).</li>
+                            <li>Type the temperature the stove displays, then <b>OK</b>.</li>
+                        </ol>
+                        <p style="margin:6px 0 0">Do at least 10°, 20° and 30°, then <b>Calculate and save</b>. Meanwhile the stove receives these temperatures instead of the room temperature.</p>
+                    </div>
                     <div class="actions-list" id="mrows"></div>
                     <div class="actions-list">
                         <div>
@@ -371,17 +388,17 @@
     let coefTyped = false; // changed in the fields, saved with Save
     let coefInfo = { shsrc: 0 };
     function coefShow() {
-        const f = name => {
-            const v = parseFloat(form.elements[name].value);
-            return Number.isFinite(v) ? v.toExponential(4) : '-';
-        };
-        $('#coefLine', root).textContent = `A ${f('sha')} · B ${f('shb')} · C ${f('shc')}`;
         const { shsrc, shpts, shtime } = coefInfo;
-        const parts = coefTyped ? ['Typed in · saved with Save']
-            : shsrc == 1 || shsrc == 2 ? [shsrc == 1 ? 'Automatic calibration' : 'Manual calibration', fmtDate(shtime), shpts + ' temperatures']
-            : shsrc == 3 ? ['Typed in', fmtDate(shtime)]
+        const calibrated = !coefTyped && (shsrc == 1 || shsrc == 2);
+        const [pill, kind] = calibrated ? ['Calibrated', 'ok'] : coefTyped || shsrc == 3 ? ['Typed in', ''] : ['Not calibrated', 'warn'];
+        const parts = coefTyped ? ['saved with Save']
+            : calibrated ? [shsrc == 1 ? 'Automatic calibration' : 'Manual calibration', fmtDate(shtime), shpts + ' temperatures']
+            : shsrc == 3 ? [fmtDate(shtime)]
+            : shsrc == 4 ? ['Set with an earlier firmware']
             : ['Default values'];
-        $('#coefSrc', root).textContent = parts.filter(Boolean).join(' · ');
+        const status = Object.assign(document.createElement('span'), { className: 'pill ' + kind, textContent: pill });
+        const text = Object.assign(document.createElement('span'), { textContent: parts.filter(Boolean).join(' · ') });
+        $('#coefSrc', root).replaceChildren(status, text);
     }
     // coefficients saved by a calibration: shown without being a change to save
     function coefSet(data) {
@@ -393,7 +410,7 @@
     ['sha', 'shb', 'shc'].forEach(name => form.elements[name].addEventListener('input', () => { coefTyped = true; coefShow(); }));
     $('#coefEdit', root).addEventListener('click', function () {
         const open = $('#coefRev', root).classList.toggle('open');
-        this.textContent = open ? 'Close' : 'Edit';
+        this.textContent = open ? 'Close' : 'Coefficients';
         this.setAttribute('aria-expanded', open);
     });
 
@@ -422,6 +439,8 @@
         // the Stove feedback may have been saved since: the IP to use is read again
         if (mode === 'auto') loadCal();
     }
+    // the calibration fields (stove value, IP) are not settings: their changes don't show the save bar
+    ['input', 'change'].forEach(type => $('#calWrap', root).addEventListener(type, e => e.stopPropagation()));
     $('#cAuto', root).addEventListener('click', () => setMode(mode === 'auto' ? '' : 'auto'));
     $('#cMan', root).addEventListener('click', () => setMode(mode === 'man' ? '' : 'man'));
 
@@ -506,8 +525,15 @@
             if (unloaded) return;
             const wasRunning = autoState() === 1;
             cal = data;
-            // finished while this page was open: show the saved coefficients
-            if (wasRunning && autoState() === 2) coefSet(data);
+            // finished while this page was open: show the saved coefficients, and say so wherever the user is on the page
+            if (wasRunning && autoState() === 2) {
+                coefSet(data);
+                toast('Automatic calibration saved: coefficients updated, correction reset to 0');
+            } else if (wasRunning && autoState() === 3) {
+                const reason = failures[cal.auto.failure] || 'stopped';
+                // lower case, unless the reason starts with an acronym (DAC)
+                toast('Automatic calibration aborted: ' + (/^.[a-z]/.test(reason) ? reason[0].toLowerCase() + reason.slice(1) : reason), true);
+            }
             afterLoad?.(data);
             render();
             if (autoState() === 1) pollTimer = setTimeout(() => loadCal(), 2000);
