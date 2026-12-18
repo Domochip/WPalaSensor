@@ -107,13 +107,14 @@ private:
     Default = 0,
     Automatic = 1,
     Manual = 2,
-    Typed = 3
+    Typed = 3,
+    Earlier = 4 // non-default values from a configuration saved before the origin existed
   };
   // where the coefficients come from (shown by the settings page)
   struct
   {
-    ShSource source;    // Default, Automatic, Manual or Typed
-    uint8_t pointCount; // measured points they were calculated from (0: default or typed-in values)
+    ShSource source;    // Default, Automatic, Manual, Typed or Earlier
+    uint8_t pointCount; // measured points they were calculated from (0: not from a calibration)
     uint32_t time;      // time of the calibration or of the change (epoch, 0: unknown)
   } _shOrigin;
   HomeAutomation _ha;

@@ -7,6 +7,11 @@ float WPalaSensor::roundTenth(float v) { return round(v * 10.0f) / 10.0f; }
 static constexpr float ROOM_TEMPERATURE_MIN = 0.0f;
 static constexpr float ROOM_TEMPERATURE_MAX = 65.0f;
 
+// Default Steinhart-Hart coefficients (NTC10K of the stove)
+static constexpr double SH_DEFAULT_A = 0.0010418107149703;
+static constexpr double SH_DEFAULT_B = 0.0002249955839098;
+static constexpr double SH_DEFAULT_C = 0.0000003246246447;
+
 // Emulated thermistor resistance limit (ohms): the DAC already gives its minimum (1) above about 21 MΩ, and 8200 + resistance stays far from int overflow
 static constexpr int MAX_RESISTANCE = 100000000;
 
@@ -551,9 +556,9 @@ void WPalaSensor::setConfigDefaultValues()
 {
   _refreshPeriod = 30;
 
-  _shA = 0.0010418107149703;
-  _shB = 0.0002249955839098;
-  _shC = 0.0000003246246447;
+  _shA = SH_DEFAULT_A;
+  _shB = SH_DEFAULT_B;
+  _shC = SH_DEFAULT_C;
   _shOrigin.source = ShSource::Default;
   _shOrigin.pointCount = 0;
   _shOrigin.time = 0;
@@ -601,6 +606,17 @@ bool WPalaSensor::parseConfigJSON(JsonVariant json, bool fromWebPage /* = false 
     parseField(json[F("shsrc")], _shOrigin.source);
     parseField(json[F("shpts")], _shOrigin.pointCount);
     parseField(json[F("shtime")], _shOrigin.time);
+
+    // saved before the origin existed (firmware update, old backup): default values, or values set with an earlier firmware
+    if (!json[F("shsrc")].is<JsonVariant>() && (json[F("sha")].is<JsonVariant>() || json[F("shb")].is<JsonVariant>() || json[F("shc")].is<JsonVariant>()))
+    {
+      auto same = [](double value, double reference)
+      { return fabs(value - reference) <= 1e-9 * fabs(reference); };
+      bool defaults = same(_shA, SH_DEFAULT_A) && same(_shB, SH_DEFAULT_B) && same(_shC, SH_DEFAULT_C);
+      _shOrigin.source = defaults ? ShSource::Default : ShSource::Earlier;
+      _shOrigin.pointCount = 0;
+      _shOrigin.time = 0;
+    }
   }
 
   // coefficients typed in the settings page: the correction was for the previous ones
