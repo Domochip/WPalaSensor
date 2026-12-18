@@ -9,6 +9,9 @@ const float WPalaSensor::CAL_TARGETS[WPalaSensor::CAL_POINTS] = {10, 14, 17, 20,
 // A calibration is refused above this RMS error (°C): the points don't fit one curve
 static constexpr float CAL_MAX_RMS = 0.2f;
 
+// T1 comes in tenths: compared in whole tenths (in float, 10.0 - 9.9 is a bit more than 0.1)
+static long tenths(float temperature) { return lroundf(temperature * 10); }
+
 //------------------------------------------
 // Calibration request from the calibration panel: pause the refresh (again) for CALIBRATION_MAX_MS
 void WPalaSensor::startCalibration()
@@ -217,24 +220,31 @@ void WPalaSensor::runAutoCalibration()
   const uint32_t elapsed = millis() - _autoCal.pointMillis;
   if (isnan(_autoCal.firstT1))
     _autoCal.firstT1 = t1;
-  if (isnan(_autoCal.stableT1) || fabsf(t1 - _autoCal.stableT1) > 0.1f)
+  // T1 holds while within one step (0.1°) of where it started to hold: a flicker between two tenths is stable
+  if (isnan(_autoCal.stableT1) || labs(tenths(t1) - tenths(_autoCal.stableT1)) > 1)
   {
     _autoCal.stableT1 = t1;
     _autoCal.stableSinceMillis = millis();
+    _autoCal.stableSum = 0;
+    _autoCal.stableCount = 0;
   }
+  _autoCal.stableSum += t1;
+  _autoCal.stableCount++;
 
   if (elapsed >= AUTOCAL_MIN_POINT_MS)
   {
     // T1 should have moved toward a point far from where it started: WPalaSensor not connected to the stove probe input?
-    if (fabsf(target - _autoCal.firstT1) > 1 && fabsf(t1 - _autoCal.firstT1) < 0.2f)
+    if (labs(tenths(target) - tenths(_autoCal.firstT1)) > 10 && labs(tenths(t1) - tenths(_autoCal.firstT1)) < 2)
       return endAutoCalibration(AutoCalFailure::NotMoving);
 
     if (millis() - _autoCal.stableSinceMillis >= AUTOCAL_STABLE_MS)
     {
-      if (fabsf(t1 - target) > 5)
+      // measured: the average of T1 while it held (between two tenths when it flickers), to the hundredth
+      const float measured = roundf(_autoCal.stableSum / _autoCal.stableCount * 100) / 100;
+      if (fabsf(measured - target) > 5)
         return endAutoCalibration(AutoCalFailure::TooFar);
 
-      _calPoints[_autoCal.point].stove = t1;
+      _calPoints[_autoCal.point].stove = measured;
       if (++_autoCal.point < CAL_POINTS)
         return startAutoCalPoint();
 

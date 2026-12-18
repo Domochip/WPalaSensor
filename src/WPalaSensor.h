@@ -178,7 +178,7 @@ private:
   };
   static constexpr uint32_t AUTOCAL_READ_PERIOD_MS = 5000;    // T1 read period
   static constexpr uint32_t AUTOCAL_MIN_POINT_MS = 60000;     // minimum time per point
-  static constexpr uint32_t AUTOCAL_STABLE_MS = 30000;        // T1 within 0.1° for this time: point measured
+  static constexpr uint32_t AUTOCAL_STABLE_MS = 30000;        // T1 within 0.1° (one step) for this time: point measured (its average)
   static constexpr uint32_t AUTOCAL_MAX_POINT_MS = 180000;    // T1 not stable after this time: abort
   static constexpr uint32_t AUTOCAL_POINT_ESTIMATE_MS = 90000; // usual time per point, for the time left
   struct
@@ -192,7 +192,9 @@ private:
     unsigned long stableSinceMillis = 0; // since when T1 stays within 0.1° of stableT1
     unsigned long endMillis = 0;         // end of the calibration
     float firstT1 = NAN;                 // first T1 of the point
-    float stableT1 = NAN;
+    float stableT1 = NAN;                // T1 when it started to hold
+    float stableSum = 0;                 // sum of the T1 read since stableSinceMillis, for their average
+    uint8_t stableCount = 0;             // and their count
     float t1 = NAN;                      // last T1 read
     uint8_t readFailures = 0;            // failed T1 reads in a row
   } _autoCal;
