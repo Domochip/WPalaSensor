@@ -10,12 +10,10 @@
 // ----- Should be modified for your application -----
 #define CUSTOM_APP_MANUFACTURER "Domochip" // also used as Github user for OTA
 #define CUSTOM_APP_MODEL "WPalaSensor"     // also used as Github repository for OTA
-#define CUSTOM_APP_CLASS WPalaSensor
 #define VERSION_NUMBER "5.2.0"
 
-#define CUSTOM_APP_HEADER TOSTRING(CUSTOM_APP_CLASS.h) // calculated header file "{CUSTOM_APP_CLASS}.h"
-#define DEFAULT_AP_SSID CUSTOM_APP_MODEL               // Default Access Point SSID "{CUSTOM_APP_MODEL}"
-#define DEFAULT_AP_PSK "password"                      // Default Access Point Password
+#define DEFAULT_AP_SSID CUSTOM_APP_MODEL // Default Access Point SSID "{CUSTOM_APP_MODEL}"
+#define DEFAULT_AP_PSK "password"        // Default Access Point Password
 
 // Control SSEServer code (To be used by Application if Server-sent events are needed)
 #define SSE_SERVER_ENABLED 1

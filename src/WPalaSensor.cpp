@@ -1036,3 +1036,8 @@ WPalaSensor::WPalaSensor() : Application(CustomApp), _ds18b20(ONEWIRE_BUS_PIN), 
   for (CalPoint &point : _calPoints)
     point = {0, NAN};
 }
+
+//------------------------------------------
+// Custom Application object, used by Main.cpp only through Application
+static WPalaSensor custom;
+Application &customApp = custom;
