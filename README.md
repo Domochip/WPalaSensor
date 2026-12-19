@@ -238,7 +238,7 @@ Used when the Home Automation sensor or the Stove feedback uses MQTT.
 
 #### Backup & Restore
 
-- **Backup**: downloads the configuration in a JSON file named after the module serial number, firmware version and date (e.g. `WPalaSensor_1a2b3c4d_5.2.0_20261201-1015.json`). WiFi settings are not included
+- **Backup**: downloads the configuration in a JSON file named after the module serial number, firmware version and date (e.g. `WPalaSensor_1a2b3c4d_5.3.0_20261201-1015.json`). WiFi settings are not included
 - **Restore**: select a backup file, check the summary of the settings that will be replaced, then confirm. The module restarts with the restored configuration; its WiFi settings are kept as they are
 
 > [!WARNING]
