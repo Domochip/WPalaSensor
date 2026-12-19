@@ -12,7 +12,7 @@ It pushes your home automation temperature to the stove, so you keep the native 
 - 🌡️ Room temperature from your home automation: Home Assistant, Jeedom, Fibaro (HTTP) or any MQTT topic
 - 🛟 Built-in DS18B20 sensor used as fallback when the home automation temperature is not received
 - 🎯 Stove feedback (WPalaControl/ConnectionBox or MQTT) to correct the temperature so the stove reads exactly the one you want
-- 🔧 Calibration assistant to match the thermistor of your stove
+- 🔧 Automatic calibration (with a WPalaControl/ConnectionBox) or manual calibration to match the thermistor of your stove
 - 🖥️ Web interface: live signal path (inputs, correction, temperature sent to the stove)
 - 📡 MQTT with Home Assistant auto-discovery
 - ⬆️ Online firmware update from GitHub (also as a Home Assistant Update entity)
@@ -134,7 +134,7 @@ The **Sensor** section shows the **signal path**, updated live at each refresh:
 2. **Home Automation**: last temperature received, protocol, connection state (HTTP response code or MQTT state) and age of the value. Marked **used**, or **timed out** when the "No response timeout" has elapsed
 3. **Built-in sensor**: temperature of the DS18B20 on the module. Marked **fallback** (not used), **fallback used** (Home Automation timed out) or **used** (no Home Automation configured)
 4. **Correction**: current correction from the [Stove feedback](#stove-feedback) (`+0.00` without feedback)
-5. **Sent to the stove**: temperature applied to the stove, with the emulated thermistor resistance and the DAC value
+5. **Sent to the stove**: temperature applied to the stove, with the emulated thermistor resistance and the DAC value. During a calibration it shows the calibration value and the time left (for the automatic one, which temperature of 7); if an automatic calibration stopped, the reason is shown until the next restart
 6. **Stove reads**: temperature read by the stove (`T1`), when the stove feedback is configured
 7. **MQTT**: broker connection state, what uses it (Home Automation sensor, Stove feedback) and the connection count (shown when MQTT is used)
 
@@ -167,22 +167,35 @@ Leave the SSID empty to keep the module in AP mode (reachable at <http://192.168
 #### Output to the stove
 
 - **Refresh period**: how often the temperature sent to the stove is updated (15 to 300 seconds, default 30)
-- **Thermistor coefficients (Steinhart-Hart)**: A, B and C coefficients used to convert a temperature into the resistance of the stove thermistor. Default values match the standard Fumis sensor; use the [Calibration](#calibration) to match your stove exactly
+- **Calibration**: see [below](#calibration). The **Coefficients** button shows the Steinhart-Hart coefficients A, B and C used to convert a temperature into the resistance of the stove thermistor. Default values match the standard Fumis sensor; the calibration sets them for your stove. Type them in only to put known values back (e.g. after replacing the module)
 
 #### Calibration
 
-Click **Calibrate** to open the calibration assistant. It finds the coefficients so the stove displays exactly the temperature sent.
+Each stove reads the simulated thermistor slightly differently. Calibrate once, so that your stove reads exactly the temperature sent. The status at the top of the calibration shows:
 
-![Calibration assistant](img/calibration.png)
+- **Calibrated**: coefficients from a calibration, with its method, date and number of temperatures
+- **Not calibrated**: default coefficients, or coefficients **set with an earlier firmware** (they are still used, but where they come from is unknown: calibrate again to be sure)
+- **Typed in**: coefficients typed in the **Coefficients** fields
 
-1. **Step 1: 10°**: click **Set 10°**, then adjust with **−** / **+** until the stove displays **10.0°**
-2. **Step 2: 20°**: same with **Set 20°** until the stove displays **20.0°**
-3. **Step 3: 30°**: same with **Set 30°** until the stove displays **30.0°**
-4. **Calculate**: computes the new coefficients A, B and C from the three steps
-5. **Save & apply** to use them
+![Calibration](img/calibration.png)
+
+**Automatic** (recommended, about 11 minutes): WPalaSensor sends 7 temperatures from 10° to 30° one after the other and reads what the stove measures (`T1`) from your [WPalaControl](https://github.com/Domochip/WPalaControl) or ConnectionBox.
+
+1. Turn the stove off, and make sure no chrono program or timer will turn it on during the next 20 minutes
+2. Click **Auto calibrate** and confirm. The WPalaControl/ConnectionBox IP of the [Stove feedback](#stove-feedback) is used; without it, type the IP (used for this calibration only, not saved)
+3. About 11 minutes later, the coefficients are saved and the correction is reset to 0. The table shows, for each temperature, what the stove measured and the error before and after
+
+You can leave the page during the calibration: the **Overview** and the Home Assistant **Calibration** sensor show its progress. It stops without changing anything if the WPalaControl/ConnectionBox stops answering, the stove is turned on, the stove temperature doesn't follow the temperature sent (or is more than 5° off), doesn't settle within 3 minutes, the settings are saved, or you click **Abort**.
+
+**Manual** (5 to 11 minutes, at the stove): you type the temperature the stove displays.
+
+1. Click **Set** next to a temperature: it's sent to the stove
+2. Wait until the stove display stops changing (a countdown shows the usual time)
+3. Type the temperature the stove displays, then **OK**
+4. Do at least 10°, 20° and 30° (up to 7 temperatures), then **Calculate and save**
 
 > [!TIP]
-> While calibrating, the stove receives the calibration value instead of the real temperature, so you have time to check the stove display. The stove may need a little time to show the new value: wait before pressing **−** / **+** again. The real temperature comes back when you close the calibration panel, leave the page, save the settings, or 10 minutes after the last button press.
+> During a manual calibration the stove receives the calibration values instead of the room temperature. The room temperature comes back when you close the Manual panel, leave the page, save the settings, or 10 minutes after the last **Set**.
 
 #### Home Automation sensor
 
@@ -280,6 +293,8 @@ Main values of `{baseTopic}/App`:
 | `cboxlasttemp`, `cboxlasttempage` | Last stove temperature (`T1`) received from the stove feedback and its age | °C, s |
 | `cboxhttplastrespcode` / `cboxmqttstatus` | Stove feedback HTTP response code / MQTT state | |
 | `stovedelta` | Current correction | °C |
+| `shsrc` | Origin of the coefficients: `0` default, `1` automatic calibration, `2` manual calibration, `3` typed in, `4` set with an earlier firmware | |
+| `autocal`, `autocalpoint`, `autocalfail` | Automatic calibration: `1` running (`autocalpoint`: temperature 1 to 7), `2` done, `3` stopped (`autocalfail`: reason). Sent during and after an automatic calibration, until the next restart | |
 | `dac` | DAC value | 1-4095 |
 
 ## Home Assistant
@@ -288,6 +303,7 @@ With MQTT and **Home Assistant discovery** enabled (Home Assistant 2024.11 or ne
 
 - module entities: connectivity, Wi-Fi signal, BSSID, Wi-Fi and MQTT connection counts and last disconnection reasons, firmware **Update**
 - **Temperature Fallback**: problem sensor, on when the built-in sensor is used because no Home Automation temperature was received during the "No response timeout"
+- **Calibration**: diagnostic sensor: **Not calibrated**, **Calibrated (automatic)**, **Calibrated (manual)**, **Typed in**, or during an automatic calibration **Running · N of 7**, then **Failed: reason** if it stopped
 
 Discovery data and states are published again when Home Assistant restarts.
 
@@ -298,6 +314,9 @@ To send the room temperature from Home Assistant without MQTT, use the [HTTP](#h
 | Problem | What to check |
 | --- | --- |
 | The stove displays a wrong temperature (e.g. a few degrees off) | Run the [Calibration](#calibration). For a perfect match, configure the [Stove feedback](#stove-feedback) |
+| Automatic calibration: "the stove temperature doesn't follow" | WPalaSensor is not connected to the stove, or the IP is the one of another stove's WPalaControl/ConnectionBox |
+| Automatic calibration: "stopped answering" or "No answer" | Check the WPalaControl/ConnectionBox IP and that it is reachable |
+| Automatic calibration: "the stove was turned on" | The stove must stay off during the whole calibration: check its chrono program and timers, then run it again |
 | The stove displays an error or an extreme temperature | Check the [polarity](#connect-it-to-the-stove) of the connection |
 | **Overview** shows the built-in sensor used (**fallback used**) | The Home Automation temperature was not received during the "No response timeout": check the HTTP response code or MQTT state on the **Overview** (HTTP `401`: wrong token/API key, `404`: wrong entity id, negative value: server unreachable) |
 | `wpalasensor.local` does not open | Some devices (e.g. Android, some Windows setups) don't support mDNS: use the module IP address (shown in your router) |
