@@ -366,8 +366,9 @@ void WPalaSensor::refresh()
     // limit the stove delta to ±5.0°C
     _stoveDelta = constrain(_stoveDelta, -5.0F, 5.0F);
   }
-  // else if stove temperature is too old (older for more than timeout) then reset delta
-  else if ((millis() - _stoveTemperatureMillis) >= (uint32_t)_ha.cboxTemperatureTimeout * 1000)
+  // else if Stove feedback is disabled (no correction without it) or its temperature is too old (older than timeout) then reset delta
+  // (the coefficients changing resets it too: calibration saved or coefficients typed in)
+  else if (_ha.cboxProtocol == CBoxProtocol::Disabled || (millis() - _stoveTemperatureMillis) >= (uint32_t)_ha.cboxTemperatureTimeout * 1000)
   {
     _stoveDelta = 0;
   }
