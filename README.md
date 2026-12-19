@@ -70,11 +70,11 @@ Every "Refresh period":
 
 WPalaSensor works with stoves using the **Fumis controller**, used by many manufacturers:
 
-Palazzetti / Jotul / TurboFonte / Godin / Fonte Flamme / Invicta / ...
+Palazzetti / Jotul / TurboFonte / Godin / Fonte Flamme / Invicta / Casatelli / Alpis / Faizen / HETA / ...
 
-If you have this controller in your stove, it's likely to be compatible:
+To check if your stove is compatible, look for one of these control panels or motherboards:
 
-![Fumis motherboard](img/fumis.png)
+<img src="img/fumis2.png" alt="Fumis control panel" height="165"> <img src="img/fumis-premium.png" alt="Fumis Premium touchscreen control panel" height="165"> <img src="img/fumis-premium-xl.png" alt="Fumis Premium XL touchscreen control panel" height="165"> <img src="img/fumis.png" alt="Fumis motherboard" height="165">
 
 ## Home Automation compatibility
 
