@@ -10,7 +10,7 @@
 // ----- Should be modified for your application -----
 #define CUSTOM_APP_MANUFACTURER "Domochip" // also used as Github user for OTA
 #define CUSTOM_APP_MODEL "WPalaSensor"     // also used as Github repository for OTA
-#define VERSION_NUMBER "5.2.0"
+#define VERSION_NUMBER "5.3.0"
 
 #define DEFAULT_AP_SSID CUSTOM_APP_MODEL // Default Access Point SSID "{CUSTOM_APP_MODEL}"
 #define DEFAULT_AP_PSK "password"        // Default Access Point Password
